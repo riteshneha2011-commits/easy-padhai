@@ -572,6 +572,12 @@ export default function LearnIndex() {
               const doneCount = chapLessons.filter((l: any) => completedLessonIds.has(l.id)).length;
               const isFullyDone = chapLessons.length > 0 && doneCount === chapLessons.length;
               const hasStarted = doneCount > 0;
+              const hasAnyAudio = chapLessons.some((l: any) => Boolean(l.hasAudio));
+              const hasAnyVideo = chapLessons.some((l: any) => Boolean(l.hasVideo));
+              const hasAnyNotes = chapLessons.some((l: any) => Boolean(l.hasSummary || l.hasPdf));
+              const hasQuiz = Boolean(chapter.testId) || chapLessons.some((l: any) => Boolean(l.hasQuiz));
+              const isEmptyChapter =
+                chapLessons.length === 0 || (!hasAnyAudio && !hasAnyVideo && !hasAnyNotes && !hasQuiz);
 
               return (
                 <Card
@@ -603,15 +609,21 @@ export default function LearnIndex() {
                     </div>
 
                     {/* Chapter Title */}
-                    <Link
-                      to="/learn/$slug"
-                      params={{ slug: chapter.slug }}
-                      className="block group-hover:text-primary transition-colors min-w-0 w-full"
-                    >
-                      <h3 className="font-display text-base sm:text-lg font-bold leading-snug text-foreground break-words line-clamp-2">
+                    {isEmptyChapter ? (
+                      <h3 className="font-display text-base sm:text-lg font-bold leading-snug text-foreground/80 break-words line-clamp-2">
                         {chapter.title}
                       </h3>
-                    </Link>
+                    ) : (
+                      <Link
+                        to="/learn/$slug"
+                        params={{ slug: chapter.slug }}
+                        className="block group-hover:text-primary transition-colors min-w-0 w-full"
+                      >
+                        <h3 className="font-display text-base sm:text-lg font-bold leading-snug text-foreground break-words line-clamp-2">
+                          {chapter.title}
+                        </h3>
+                      </Link>
+                    )}
 
                     {chapter.description && (
                       <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed break-words">
@@ -667,60 +679,60 @@ export default function LearnIndex() {
                   {/* Footer & CTA */}
                   <div className="space-y-3 pt-3 border-t border-border/50 w-full min-w-0">
                     {/* Media Pills — strictly derived from actual chapter content */}
-                    {(() => {
-                      const hasAnyAudio = chapLessons.some((l: any) => Boolean(l.hasAudio));
-                      const hasAnyVideo = chapLessons.some((l: any) => Boolean(l.hasVideo));
-                      const hasAnyNotes = chapLessons.some((l: any) => Boolean(l.hasSummary || l.hasPdf));
-                      const hasQuiz = Boolean(chapter.testId) || chapLessons.some((l: any) => Boolean(l.hasQuiz));
-                      const isEmpty = chapLessons.length === 0 || (!hasAnyAudio && !hasAnyVideo && !hasAnyNotes && !hasQuiz);
-
-                      if (isEmpty) {
-                        return (
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-                            <span className="inline-flex items-center gap-1 text-muted-foreground bg-secondary px-2.5 py-0.5 rounded-full">
-                              <Clock className="size-3" /> Coming soon
-                            </span>
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] font-semibold text-muted-foreground">
-                          {hasAnyAudio && (
-                            <span className="inline-flex items-center gap-1 text-primary bg-primary/10 px-2 py-0.5 rounded-full shrink-0">
-                              <Headphones className="size-3" /> Audio
-                            </span>
-                          )}
-                          {hasAnyVideo && (
-                            <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full shrink-0">
-                              <PlayCircle className="size-3" /> Video
-                            </span>
-                          )}
-                          {hasAnyNotes && (
-                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full shrink-0">
-                              <FileText className="size-3" /> Notes
-                            </span>
-                          )}
-                          {hasQuiz && (
-                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full shrink-0">
-                              <Sparkles className="size-3" /> Quiz
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    {isEmptyChapter ? (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground bg-secondary px-2.5 py-0.5 rounded-full">
+                          <Clock className="size-3" /> Coming soon
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] font-semibold text-muted-foreground">
+                        {hasAnyAudio && (
+                          <span className="inline-flex items-center gap-1 text-primary bg-primary/10 px-2 py-0.5 rounded-full shrink-0">
+                            <Headphones className="size-3" /> Audio
+                          </span>
+                        )}
+                        {hasAnyVideo && (
+                          <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full shrink-0">
+                            <PlayCircle className="size-3" /> Video
+                          </span>
+                        )}
+                        {hasAnyNotes && (
+                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full shrink-0">
+                            <FileText className="size-3" /> Notes
+                          </span>
+                        )}
+                        {hasQuiz && (
+                          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full shrink-0">
+                            <Sparkles className="size-3" /> Quiz
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex items-center gap-2 pt-1 w-full">
-                      <Button
-                        asChild
-                        className="w-full rounded-full font-bold shadow-sm h-9 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 flex-1 min-w-0"
-                      >
-                        <Link to="/learn/$slug" params={{ slug: chapter.slug }} className="w-full justify-center">
-                          <span className="truncate">{hasStarted ? "Continue Chapter" : "Start Chapter"}</span>
-                          <ArrowRight className="size-3.5 shrink-0" />
-                        </Link>
-                      </Button>
-                      {chapter.testId && (
+                      {isEmptyChapter ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled
+                          className="w-full rounded-full font-semibold h-9 text-xs gap-1.5 flex-1 min-w-0 opacity-80 cursor-not-allowed"
+                        >
+                          <Clock className="size-3.5 shrink-0" />
+                          <span>Coming soon</span>
+                        </Button>
+                      ) : (
+                        <Button
+                          asChild
+                          className="w-full rounded-full font-bold shadow-sm h-9 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 flex-1 min-w-0"
+                        >
+                          <Link to="/learn/$slug" params={{ slug: chapter.slug }} className="w-full justify-center">
+                            <span className="truncate">{hasStarted ? "Continue Chapter" : "Start Chapter"}</span>
+                            <ArrowRight className="size-3.5 shrink-0" />
+                          </Link>
+                        </Button>
+                      )}
+                      {!isEmptyChapter && chapter.testId && (
                         <Button
                           asChild
                           variant="outline"

@@ -44,12 +44,44 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+const PUBLIC_EDGE_CACHE_PATHS = new Set([
+  "/",
+  "/about",
+  "/learn",
+  "/wallet",
+  "/privacy",
+  "/terms",
+  "/leaderboard",
+]);
+
+function maybeApplyEdgeCacheHeaders(request: Request, response: Response): Response {
+  if (request.method !== "GET" || response.status !== 200) return response;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("text/html")) return response;
+
+  const url = new URL(request.url);
+  if (!PUBLIC_EDGE_CACHE_PATHS.has(url.pathname)) return response;
+
+  const authHeader = request.headers.get("authorization");
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  if (authHeader || cookieHeader.includes("sb-")) return response;
+
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return maybeApplyEdgeCacheHeaders(request, normalized);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
