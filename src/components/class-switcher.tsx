@@ -46,7 +46,7 @@ export function ClassSwitcher({ className, size = "sm", showLabel = true }: Clas
           variant="outline"
           size={size}
           className={cn(
-            "h-7.5 sm:h-8.5 inline-flex items-center gap-1 sm:gap-1.5 rounded-full border-primary/30 bg-primary/5 px-2 sm:px-3 text-[11px] sm:text-xs font-bold text-primary hover:bg-primary/10 hover:text-primary shadow-xs shrink-0 cursor-pointer",
+            "h-7.5 sm:h-8.5 inline-flex items-center gap-1 sm:gap-1.5 rounded-full border-primary/30 bg-primary/5 px-2 sm:px-3 text-[11px] sm:text-xs font-bold text-primary hover:bg-primary/10 hover:text-primary shadow-xs shrink-0 max-w-[132px] sm:max-w-none cursor-pointer",
             className,
           )}
         >

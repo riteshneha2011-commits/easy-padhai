@@ -16,7 +16,9 @@ import {
   SkipBack,
   SkipForward,
   Share2,
+  Info,
 } from "lucide-react";
+import { SITE_CONTACT } from "@/components/site-footer";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { isStorageRef, resolveMediaUrl } from "@/lib/storage";
@@ -59,6 +61,7 @@ type Props = {
   isPodcastMode?: boolean;
   onTogglePodcastMode?: (enabled: boolean) => void;
   userCredits?: number;
+  signedIn?: boolean;
   onShare?: () => void;
 };
 
@@ -128,6 +131,7 @@ function CustomAudioPlayer({
   isPodcastMode,
   onTogglePodcastMode,
   userCredits = 0,
+  signedIn = false,
   isLoadingUrl = false,
   onShare,
 }: {
@@ -149,6 +153,7 @@ function CustomAudioPlayer({
   isPodcastMode?: boolean;
   onTogglePodcastMode?: (enabled: boolean) => void;
   userCredits?: number;
+  signedIn?: boolean;
   isLoadingUrl?: boolean;
   onShare?: () => void;
 }) {
@@ -222,7 +227,7 @@ function CustomAudioPlayer({
       setSleepTimer("off");
       setSleepSecondsLeft(null);
       haptics.medium();
-      toast.info("🌙 Sleep Timer: Finished! Pausing audio. Goodnight!");
+      toast.info("Sleep Timer finished — pausing audio.");
       return;
     }
 
@@ -238,26 +243,26 @@ function CustomAudioPlayer({
     setSleepTimer((prev) => {
       if (prev === "off") {
         setSleepSecondsLeft(15 * 60);
-        toast.success("🌙 Sleep Timer: Set for 15 minutes");
+        toast.success("Sleep Timer: Set for 15 minutes");
         return "15";
       }
       if (prev === "15") {
         setSleepSecondsLeft(30 * 60);
-        toast.success("🌙 Sleep Timer: Set for 30 minutes");
+        toast.success("Sleep Timer: Set for 30 minutes");
         return "30";
       }
       if (prev === "30") {
         setSleepSecondsLeft(45 * 60);
-        toast.success("🌙 Sleep Timer: Set for 45 minutes");
+        toast.success("Sleep Timer: Set for 45 minutes");
         return "45";
       }
       if (prev === "45") {
         setSleepSecondsLeft(null);
-        toast.success("🌙 Sleep Timer: Will pause at end of lecture");
+        toast.success("Sleep Timer: Will pause at end of lecture");
         return "end";
       }
       setSleepSecondsLeft(null);
-      toast.info("🌙 Sleep Timer: Turned OFF");
+      toast.info("Sleep Timer: Turned OFF");
       return "off";
     });
   };
@@ -557,7 +562,7 @@ function CustomAudioPlayer({
       setSleepTimer("off");
       setSleepSecondsLeft(null);
       haptics.medium();
-      toast.info("🌙 Sleep Timer: Reached end of lecture. Pausing playback. Goodnight!");
+      toast.info("Sleep Timer reached end of lecture — pausing playback.");
       return;
     }
 
@@ -585,13 +590,13 @@ function CustomAudioPlayer({
           } catch {}
         }
 
-        toast.info(`🎙️ Up Next: "${nextTitle}"`, { duration: 3000 });
+        toast.info(`Up Next: "${nextTitle}"`, { duration: 3000 });
 
         soundFx.playTransitionAnnouncement(`Next lecture: ${nextTitle}`, () => {
           onNextTrack();
         }, false);
       } else {
-        toast.info("🎉 Lesson ended! Tap 'Next' to play the next lecture.", {
+        toast.info("Lesson ended. Tap Next to play the next lecture.", {
           duration: 3500,
         });
       }
@@ -647,11 +652,7 @@ function CustomAudioPlayer({
       isPlayingRef.current = false;
       onActiveChange?.(false);
     } else {
-      // First time playing: check if user hasn't seen the podcast prompt
-      if (!isPodcastPromptDismissed()) {
-        setShowPodcastDialog(true);
-        return;
-      }
+      // Never auto-open Podcast Mode modal on Play; play immediately.
       await startPlayback();
     }
   };
@@ -674,9 +675,9 @@ function CustomAudioPlayer({
     setPodcastModeStorage(next);
     onTogglePodcastMode?.(next);
     if (next) {
-      toast.success("🎙️ Podcast Mode ON: Continuous playback enabled!");
+      toast.success("Podcast Mode ON: Continuous playback enabled.");
     } else {
-      toast.info("🎙️ Podcast Mode OFF: Standard playback mode active");
+      toast.info("Podcast Mode OFF: Standard playback mode active.");
     }
   };
 
@@ -789,10 +790,11 @@ function CustomAudioPlayer({
           <button
             type="button"
             onClick={() => setShowPodcastDialog(true)}
-            title="Podcast Mode details and settings (Click to know more)"
-            className="size-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary/80 hover:bg-secondary text-xs font-bold border border-border transition-colors"
+            title="Podcast Mode details and settings"
+            aria-label="Podcast Mode details and settings"
+            className="size-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary/80 hover:bg-secondary border border-border transition-colors"
           >
-            ℹ️
+            <Info className="size-3.5" />
           </button>
         </div>
       </div>
@@ -913,10 +915,10 @@ function CustomAudioPlayer({
               {sleepTimer === "off"
                 ? "Sleep Timer"
                 : sleepTimer === "end"
-                ? "🌙 End"
+                ? "End"
                 : sleepSecondsLeft !== null
-                ? `🌙 ${Math.floor(sleepSecondsLeft / 60)}:${(sleepSecondsLeft % 60).toString().padStart(2, "0")}`
-                : `🌙 ${sleepTimer}m`}
+                ? `${Math.floor(sleepSecondsLeft / 60)}:${(sleepSecondsLeft % 60).toString().padStart(2, "0")}`
+                : `${sleepTimer}m`}
             </span>
           </button>
 
@@ -924,12 +926,26 @@ function CustomAudioPlayer({
         </div>
       </div>
 
+      {/* AI Voice Disclosure at the point of listening */}
+      <p className="border-t border-border/50 pt-3 text-[11px] leading-relaxed text-muted-foreground">
+        AI-synthesised voice from Ritesh Sir&apos;s notes, reviewed by Ritesh Sir. Spot an error?{" "}
+        <a
+          href={SITE_CONTACT.whatsappUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+        >
+          Report on WhatsApp
+        </a>
+        .
+      </p>
+
       <PodcastModeDialog
         open={showPodcastDialog}
         onOpenChange={setShowPodcastDialog}
         onSelectMode={handleSelectPodcastMode}
         userCredits={userCredits}
-        onShare={onShare}
+        signedIn={signedIn}
       />
     </div>
   );
@@ -954,6 +970,7 @@ function SingleMediaPlayer({
   isPodcastMode,
   onTogglePodcastMode,
   userCredits,
+  signedIn,
   onShare,
 }: {
   value: string;
@@ -973,6 +990,7 @@ function SingleMediaPlayer({
   isPodcastMode?: boolean;
   onTogglePodcastMode?: (enabled: boolean) => void;
   userCredits?: number;
+  signedIn?: boolean;
   onShare?: () => void;
 }) {
   const stored = isStorageRef(value);
@@ -1151,6 +1169,7 @@ function SingleMediaPlayer({
         isPodcastMode={isPodcastMode}
         onTogglePodcastMode={onTogglePodcastMode}
         userCredits={userCredits}
+        signedIn={signedIn}
         onShare={onShare}
       />
     );
@@ -1379,6 +1398,7 @@ export function MediaPlayer({
   isPodcastMode,
   onTogglePodcastMode,
   userCredits,
+  signedIn,
   onShare,
 }: Props) {
   const effectiveKind: "audio" | "video" | "pdf" =
@@ -1508,6 +1528,7 @@ export function MediaPlayer({
       isPodcastMode={isPodcastMode}
       onTogglePodcastMode={onTogglePodcastMode}
       userCredits={userCredits}
+      signedIn={signedIn}
       onShare={onShare}
     />
   );

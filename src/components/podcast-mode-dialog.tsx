@@ -9,6 +9,7 @@ export type PodcastModeDialogProps = {
   onOpenChange: (open: boolean) => void;
   onSelectMode: (mode: "podcast" | "normal", remember: boolean) => void;
   userCredits?: number;
+  signedIn?: boolean;
 };
 
 export function PodcastModeDialog({
@@ -16,6 +17,7 @@ export function PodcastModeDialog({
   onOpenChange,
   onSelectMode,
   userCredits = 0,
+  signedIn = false,
 }: PodcastModeDialogProps) {
   const [lang, setLang] = useState<"en" | "hi">("en");
   const [showDetails, setShowDetails] = useState(false);
@@ -89,13 +91,19 @@ export function PodcastModeDialog({
                 {isHindi ? "फ्री ऑनलाइन स्ट्रीमिंग" : "Free Online Playback"}
               </p>
               <p className="text-muted-foreground mt-0.5">
-                {isHindi
-                  ? "लॉग-इन करने पर सभी लाइव ऑनलाइन लेक्चर्स बिना किसी पेमेंट के फ्री बजते हैं। Study Coins केवल ऑफ़लाइन डाउनलोड (10 coins / lecture) के लिए हैं।"
-                  : "All live online lectures play free when you are signed in. Study Coins are free reward points used only for offline downloads (10 coins per lecture)."}
+                {signedIn
+                  ? isHindi
+                    ? "लॉग-इन करने पर सभी लाइव ऑनलाइन लेक्चर्स बिना किसी पेमेंट के फ्री बजते हैं। Study Coins केवल ऑफ़लाइन डाउनलोड (10 coins / lecture) के लिए हैं।"
+                    : "All live online lectures play free when you are signed in. Study Coins are free reward points used only for offline downloads (10 coins per lecture)."
+                  : isHindi
+                    ? "आप फ्री प्रीव्यू सुन रहे हैं — सभी लाइव लेक्चर्स और नोट्स ऑनलाइन फ्री सुनने के लिए साइन-इन करें।"
+                    : "You're listening to a free preview. Sign in free to unlock all live lectures online."}
               </p>
-              <span className="inline-block mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                {isHindi ? `Study Coins बैलेंस: ${userCredits}` : `Study Coins Balance: ${userCredits}`}
-              </span>
+              {signedIn && (
+                <span className="inline-block mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                  {isHindi ? `Study Coins बैलेंस: ${userCredits}` : `Study Coins Balance: ${userCredits}`}
+                </span>
+              )}
             </div>
           </div>
 

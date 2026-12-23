@@ -8,10 +8,12 @@ import {
   Sparkles,
   ArrowRight,
   Youtube,
+  Instagram,
   MessageCircle,
   Award,
   Users,
   BookOpen,
+  Building2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,13 +27,13 @@ export const Route = createFileRoute("/about")({
       {
         name: "description",
         content:
-          "Meet Ritesh Sir — IIT Bombay (Engineering Physics, 2004), 22 years of teaching experience, 20,000+ students taught, Physics Faculty at Durrani Academy Bhopal, and founder of Physics by Ritesh.",
+          "Meet Ritesh Sir — IIT Bombay, Engineering Physics (2004), Ex-Resonance Kota Senior Physics Faculty (2005–2007), Centre Head Resonance Bhopal (2007–2010), 22 years teaching, 20,000+ students taught, Durrani Academy Bhopal.",
       },
       { property: "og:title", content: "About Ritesh Sir & Easy Padhai" },
       {
         property: "og:description",
         content:
-          "Audio-first Class 9–12 learning in simple Hinglish, guided by Ritesh Sir (IIT Bombay, 2004 · 22 years teaching experience).",
+          "Audio-first Class 9–12 learning in simple Hinglish, guided by Ritesh Sir (IIT Bombay, Engineering Physics, 2004).",
       },
     ],
   }),
@@ -94,13 +96,13 @@ function AboutPage() {
               <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
                 Ritesh Sir
               </h2>
-              <p className="text-sm sm:text-base font-semibold text-primary">
-                IIT Bombay, Engineering Physics (2004) · Physics Faculty, Durrani Academy, Bhopal
+              <p className="text-sm sm:text-base font-semibold text-primary leading-snug">
+                IIT Bombay, Engineering Physics (2004) · Ex-Resonance Kota Senior Physics Faculty · Physics Faculty, Durrani Academy, Bhopal
               </p>
             </div>
 
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              With <strong>22 years of teaching experience</strong>, Ritesh Sir has taught <strong>20,000+ students</strong> — including <strong>200+ selected at IITs</strong> and <strong>1,000+ at NITs</strong>. He is also the founder of the <em>Physics by Ritesh</em> YouTube channel (<strong>27,000+ subscribers</strong>).
+              With <strong>22 years of teaching experience</strong>, Ritesh Sir served as <strong>Senior Physics Faculty at Resonance Kota (2005–2007)</strong> and <strong>Centre Head at Resonance Bhopal Centre (2007–2010)</strong>. He has taught <strong>20,000+ students</strong> — including <strong>200+ selected at IITs</strong> and <strong>1,000+ at NITs</strong> — and is currently Physics Faculty at <strong>Durrani Academy, Bhopal</strong> and founder of the <em>Physics by Ritesh</em> YouTube channel (<strong>27,000+ subscribers</strong>).
             </p>
 
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
@@ -110,10 +112,13 @@ function AboutPage() {
             {/* Credibility Chips */}
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
               <Badge variant="secondary" className="rounded-full text-xs font-semibold px-3 py-1 bg-secondary text-foreground gap-1.5">
-                <GraduationCap className="size-3.5 text-primary" /> IIT Bombay, 2004
+                <GraduationCap className="size-3.5 text-primary" /> IIT Bombay, Engineering Physics (2004)
               </Badge>
               <Badge variant="secondary" className="rounded-full text-xs font-semibold px-3 py-1 bg-secondary text-foreground gap-1.5">
-                <Award className="size-3.5 text-primary" /> 22 Years Experience
+                <Building2 className="size-3.5 text-primary" /> Resonance Kota (2005–2007) &amp; Bhopal Centre Head (2007–2010)
+              </Badge>
+              <Badge variant="secondary" className="rounded-full text-xs font-semibold px-3 py-1 bg-secondary text-foreground gap-1.5">
+                <Award className="size-3.5 text-primary" /> 22 Years Teaching Experience
               </Badge>
               <Badge variant="secondary" className="rounded-full text-xs font-semibold px-3 py-1 bg-secondary text-foreground gap-1.5">
                 <Users className="size-3.5 text-primary" /> 20,000+ Students (200+ IIT, 1,000+ NIT)
@@ -131,7 +136,16 @@ function AboutPage() {
                 className="inline-flex items-center gap-2 rounded-full bg-red-600 hover:bg-red-700 text-white px-5 py-2 text-xs sm:text-sm font-bold shadow-sm transition-colors"
               >
                 <Youtube className="size-4" />
-                <span>Physics by Ritesh on YouTube (27,000+)</span>
+                <span>Physics by Ritesh (27,000+)</span>
+              </a>
+              <a
+                href={SITE_CONTACT.instagramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-background hover:bg-secondary text-foreground px-5 py-2 text-xs sm:text-sm font-bold shadow-xs transition-colors"
+              >
+                <Instagram className="size-4 text-pink-600 dark:text-pink-400" />
+                <span>{SITE_CONTACT.instagramLabel}</span>
               </a>
             </div>
           </div>

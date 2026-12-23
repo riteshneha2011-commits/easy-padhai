@@ -39,7 +39,37 @@ export type CatalogSubject = {
   chapters: CatalogChapter[];
 };
 
+// Lightweight in-memory TTL cache to avoid repeated multi-table Supabase round-trips on cold loads
+const CATALOG_CACHE_TTL_MS = 60_000;
+let catalogCache: { data: CatalogSubject[]; expiresAt: number } | null = null;
+let catalogInflight: Promise<CatalogSubject[]> | null = null;
+
+export function invalidateCatalogCache() {
+  catalogCache = null;
+}
+
 export async function fetchCatalog(): Promise<CatalogSubject[]> {
+  const now = Date.now();
+  if (catalogCache && catalogCache.expiresAt > now) {
+    return catalogCache.data;
+  }
+  if (catalogInflight) {
+    return catalogInflight;
+  }
+
+  catalogInflight = loadCatalogFromDb()
+    .then((data) => {
+      catalogCache = { data, expiresAt: Date.now() + CATALOG_CACHE_TTL_MS };
+      return data;
+    })
+    .finally(() => {
+      catalogInflight = null;
+    });
+
+  return catalogInflight;
+}
+
+async function loadCatalogFromDb(): Promise<CatalogSubject[]> {
   const supabase = createPublicClient();
 
   const [{ data: subjects }, { data: chapters }, { data: lessons }, { data: tests }] =

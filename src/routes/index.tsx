@@ -11,6 +11,7 @@ import {
   PlayCircle,
   Sparkles,
   CheckCircle2,
+  XCircle,
   Check,
   Play,
   Pause,
@@ -22,8 +23,14 @@ import {
   Globe,
   Coins,
   Youtube,
+  Instagram,
   Loader2,
   Download,
+  RotateCcw,
+  MessageCircle,
+  Mail,
+  Clock,
+  Building2,
 } from "lucide-react";
 import { getCatalog } from "@/lib/content.functions";
 import { Button } from "@/components/ui/button";
@@ -45,6 +52,7 @@ import { cn } from "@/lib/utils";
 const catalogQuery = queryOptions({
   queryKey: ["catalog"],
   queryFn: () => getCatalog(),
+  staleTime: 1000 * 60 * 5,
 });
 
 export const Route = createFileRoute("/")({
@@ -56,13 +64,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Listen, watch, revise and practice for Class 9–12 in simple Hinglish. Guided by Ritesh Sir (IIT Bombay, 2004 · 22 yrs teaching experience). Free online learning.",
+          "Class 9–12 chapters, made easy with audio-first learning in simple Hinglish. Guided by Ritesh Sir (IIT Bombay, Engineering Physics 2004 · Ex-Resonance Kota · 22 yrs teaching).",
       },
       { property: "og:title", content: "Easy Padhai — Class 9–12 audio-first learning" },
       {
         property: "og:description",
         content:
-          "Learn Class 9–12 chapters in simple Hinglish: audio lectures, videos, short summaries, and instant tests. Free online.",
+          "Listen, watch, revise, and practice Class 9–12 chapters in simple Hinglish. Free online learning with unlimited practice tests.",
       },
     ],
   }),
@@ -76,6 +84,19 @@ const steps = [
   { icon: FileText, title: "Practice", body: "Chapter and lecture tests with instant solutions." },
 ];
 
+const SAMPLE_MCQ = {
+  question:
+    "Which law explains why a passenger falls backward when a vehicle suddenly accelerates forward?",
+  options: [
+    "Newton's Third Law",
+    "Newton's First Law (Law of Inertia)",
+    "Newton's Second Law (F = ma)",
+  ],
+  correctIndex: 1,
+  solution:
+    "The body has inertia of rest and resists the sudden forward motion of the vehicle, so it feels pushed backward.",
+} as const;
+
 function getSubjectIcon(name: string) {
   const n = name.toLowerCase();
   if (n.includes("math")) return Calculator;
@@ -84,13 +105,41 @@ function getSubjectIcon(name: string) {
   return Atom;
 }
 
+function subjectSummary(name: string, classNum: number): string {
+  const n = name.toLowerCase();
+  if (n.includes("physics")) {
+    return `Class ${classNum} Physics concepts, derivations, and exam-focused revision.`;
+  }
+  if (n.includes("chemistry")) {
+    return `Class ${classNum} Chemistry reactions, laws, and clear concept notes.`;
+  }
+  if (n.includes("biology")) {
+    return `Class ${classNum} Biology processes, diagrams, and quick recall notes.`;
+  }
+  if (n.includes("math")) {
+    return `Class ${classNum} Maths formulas, step-by-step logic, and chapter tests.`;
+  }
+  if (n.includes("social")) {
+    return `History, Geography, Civics, and Economics in simple Hinglish.`;
+  }
+  if (n.includes("english")) {
+    return `Flamingo prose, poetry, and Vistas chapter walkthroughs with board focus.`;
+  }
+  if (n.includes("hindi")) {
+    return `Aaroh & Vitan chapter summaries, grammar, and board exam guidance.`;
+  }
+  if (n.includes("evs")) {
+    return `Class ${classNum} EVS Foundation preview chapters in simple language.`;
+  }
+  return `Class ${classNum} ${name} audio lectures, summaries, and practice tests.`;
+}
+
 function Home() {
   const { data: subjects } = useSuspenseQuery(catalogQuery);
   const { user } = useAuth();
   const navigate = useNavigate();
   const { activeClass, switchClass, allClasses } = useActiveClass();
 
-  // Redirect logged-in users directly to /learn
   useEffect(() => {
     if (user) {
       void navigate({ to: "/learn", replace: true });
@@ -146,25 +195,27 @@ function Home() {
     [classSubjects],
   );
 
-  // Flatten live chapters for the currently selected class
+  // Flatten live chapters (chapters with at least 1 published lesson) for the selected class
   const classChapters = useMemo(() => {
     return liveClassSubjects.flatMap((sub) =>
-      sub.chapters.map((chap) => {
-        const audioCount = chap.lessons.filter((l) => l.hasAudio).length;
-        return {
-          ...chap,
-          audioCount,
-          parentSubjectName: sub.name,
-          subjectCategory: detectSubjectCategory(chap.slug, chap.title, sub.name),
-        };
-      }),
+      sub.chapters
+        .filter((chap) => chap.lessonCount > 0)
+        .map((chap) => {
+          const audioCount = chap.lessons.filter((l) => l.hasAudio).length;
+          return {
+            ...chap,
+            audioCount,
+            parentSubjectName: sub.name,
+            subjectCategory: detectSubjectCategory(chap.slug, chap.title, sub.name),
+          };
+        }),
     );
   }, [liveClassSubjects]);
 
-  // Real totals from live DB
+  // Verified live totals from DB (Class 9–12, chapters that actually have published lessons)
   const liveStats = useMemo(() => {
     const coreSubs = subjects.filter((s) => !isFoundationClass(s.class_level));
-    const coreChapters = coreSubs.flatMap((s) => s.chapters);
+    const coreChapters = coreSubs.flatMap((s) => s.chapters).filter((c) => c.lessonCount > 0);
     const totalAudio = coreChapters.reduce(
       (sum, c) => sum + c.lessons.filter((l) => l.hasAudio).length,
       0,
@@ -175,8 +226,18 @@ function Home() {
     };
   }, [subjects]);
 
+  // First real chapter test for the playable sample MCQ CTA
+  const firstSampleTestId = useMemo(() => {
+    for (const s of subjects) {
+      if (s.class_level !== 9) continue;
+      for (const ch of s.chapters) {
+        if (ch.testId) return ch.testId;
+      }
+    }
+    return null;
+  }, [subjects]);
+
   const spotlightChapters = useMemo(() => {
-    // Prefer chapters that actually have audio lectures
     const withAudio = classChapters.filter((c) => c.audioCount > 0);
     const pool = withAudio.length > 0 ? withAudio : classChapters;
     return pool.slice(0, 3);
@@ -190,14 +251,15 @@ function Home() {
           <div className="space-y-5 sm:space-y-6 md:col-span-7 min-w-0">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-primary shadow-sm max-w-full">
               <Sparkles className="size-3.5 shrink-0" />
-              <span>Class 9–12 · Audio-First in Simple Hinglish</span>
+              <span>Class 9–12 · Audio-First Learning</span>
             </span>
 
-            <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold leading-[1.12] text-foreground tracking-tight break-words">
-              Learn Class 9–12 chapters{" "}
+            <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.12] text-foreground tracking-tight break-words">
+              Class 9–12 chapters, made easy with{" "}
               <span className="text-primary underline decoration-primary/30 decoration-wavy underline-offset-8">
-                with your ears &amp; eyes.
-              </span>
+                audio-first learning
+              </span>{" "}
+              in simple Hinglish.
             </h1>
 
             {/* Single Hero Visual on mobile */}
@@ -225,7 +287,7 @@ function Home() {
             </div>
 
             <p className="max-w-xl text-sm sm:text-lg text-muted-foreground leading-relaxed">
-              Listen, Watch, Revise, and Practice in simple Hinglish — with less screen fatigue. Guided by Ritesh Sir (IIT Bombay, 2004 · 22 years teaching experience).
+              Listen, Watch, Revise, and Practice — with less screen fatigue. Guided by Ritesh Sir (IIT Bombay, Engineering Physics 2004 · Ex-Resonance Kota · 22 years teaching experience).
             </p>
 
             {/* Primary CTAs */}
@@ -262,11 +324,11 @@ function Home() {
               </span>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                Free online learning
+                Free · unlimited practice
               </span>
             </div>
 
-            {/* 4 Steps Grid on Mobile — full wrapped text, no truncation */}
+            {/* 4 Steps Grid on Mobile */}
             <div className="grid grid-cols-1 xs:grid-cols-2 gap-2.5 pt-2 md:hidden w-full min-w-0">
               {steps.map((step) => (
                 <Card
@@ -287,7 +349,7 @@ function Home() {
             </div>
           </div>
 
-          {/* Desktop Right Column: Hero Visual Card + 4 Steps (full wrapped text) */}
+          {/* Desktop Right Column */}
           <div className="hidden md:flex md:col-span-5 flex-col gap-4">
             <div className="relative overflow-hidden rounded-3xl border-2 border-primary/30 shadow-2xl bg-card">
               <picture>
@@ -334,7 +396,7 @@ function Home() {
         </div>
       </section>
 
-      {/* 2. FOUNDER CREDIBILITY STRIP (Verified Profile) */}
+      {/* 2. FOUNDER CREDIBILITY STRIP */}
       <section className="mx-auto w-full max-w-6xl px-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-5 p-4 sm:p-6 rounded-3xl border border-border/80 bg-card/90 shadow-xs w-full min-w-0">
           <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 w-full sm:w-auto">
@@ -365,24 +427,35 @@ function Home() {
                   Academic Director
                 </span>
                 <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0">
-                  IIT Bombay, 2004
+                  IIT Bombay, Engineering Physics (2004)
                 </Badge>
               </div>
               <h2 className="font-display text-base sm:text-xl font-extrabold text-foreground">
                 Guided by Ritesh Sir
               </h2>
               <p className="text-xs text-muted-foreground leading-snug">
-                22 yrs teaching · 20,000+ students (200+ IITs, 1,000+ NITs) · Physics Faculty, Durrani Academy, Bhopal
+                Ex-Resonance Kota Senior Faculty · 22 yrs teaching · 20,000+ students (200+ IITs, 1,000+ NITs) · Physics Faculty, Durrani Academy, Bhopal
               </p>
-              <a
-                href={SITE_CONTACT.youtubeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-bold text-red-600 dark:text-red-400 hover:underline pt-0.5"
-              >
-                <Youtube className="size-3.5 shrink-0" />
-                <span>Physics by Ritesh (27,000+ subscribers)</span>
-              </a>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+                <a
+                  href={SITE_CONTACT.youtubeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-red-600 dark:text-red-400 hover:underline"
+                >
+                  <Youtube className="size-3.5 shrink-0" />
+                  <span>Physics by Ritesh (27,000+)</span>
+                </a>
+                <a
+                  href={SITE_CONTACT.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-pink-600 dark:text-pink-400 hover:underline"
+                >
+                  <Instagram className="size-3.5 shrink-0" />
+                  <span>{SITE_CONTACT.instagramLabel}</span>
+                </a>
+              </div>
             </div>
           </div>
 
@@ -397,7 +470,7 @@ function Home() {
         </div>
       </section>
 
-      {/* 3. EMBEDDED PREVIEW (NO LOGIN REQUIRED) */}
+      {/* 3. EMBEDDED PREVIEW (PLAYABLE AUDIO + PLAYABLE SAMPLE MCQ + FREE/COINS) */}
       <section className="mx-auto w-full max-w-6xl px-4 space-y-6">
         <div className="text-center space-y-2 max-w-2xl mx-auto">
           <Badge variant="outline" className="text-xs font-bold uppercase tracking-wider text-primary border-primary/40">
@@ -407,54 +480,18 @@ function Home() {
             Try a real sample lesson right here
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            No account needed to listen to the sample audio or browse the live syllabus.
+            Listen to a 2-minute sample and answer the question below — no account needed.
           </p>
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
-          {/* Card 1: Sample Audio Lecture Player */}
+          {/* Card 1: Playable Sample Audio Lecture */}
           <SampleAudioPlayer />
 
-          {/* Card 2: Sample MCQ Preview (Phase 1 stays static preview; Phase 2 makes interactive) */}
-          <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0">
-            <div className="space-y-3 min-w-0">
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider">
-                  <Zap className="size-3.5 shrink-0" /> Instant Feedback Quiz
-                </span>
-                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
-                  Sample MCQ
-                </Badge>
-              </div>
+          {/* Card 2: Playable Sample MCQ */}
+          <PlayableSampleMcq testId={firstSampleTestId} />
 
-              <p className="text-xs sm:text-sm font-semibold text-foreground leading-snug break-words">
-                Q: Which law explains why a passenger falls backward when a vehicle suddenly accelerates forward?
-              </p>
-
-              <div className="space-y-1.5 text-xs">
-                <div className="p-2 rounded-xl border border-border/60 bg-secondary/30 text-muted-foreground">
-                  A. Newton&apos;s Third Law
-                </div>
-                <div className="p-2 rounded-xl border border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 font-semibold flex items-center justify-between gap-2">
-                  <span>B. Newton&apos;s First Law (Law of Inertia)</span>
-                  <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
-                </div>
-                <div className="p-2 rounded-xl border border-border/60 bg-secondary/30 text-muted-foreground">
-                  C. Newton&apos;s Second Law (F = ma)
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2.5 text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
-                <strong>Solution:</strong> The body has inertia of rest and resists the sudden forward motion of the vehicle.
-              </div>
-            </div>
-
-            <p className="text-[11px] text-muted-foreground pt-2 border-t border-border/40">
-              Every chapter test shows step-by-step explanations right after submission.
-            </p>
-          </Card>
-
-          {/* Card 3: Free Online & Study Coins Explained (Replaces fake leaderboard preview) */}
+          {/* Card 3: Free Online & Study Coins Explained (Aligned strictly with code) */}
           <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0">
             <div className="space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
@@ -470,19 +507,19 @@ function Home() {
                 <div className="flex items-start gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-2.5">
                   <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <p className="text-foreground">
-                    <strong>Online learning is free right now:</strong> all live chapters, audio lectures, videos, summaries, and practice tests require no payment.
+                    <strong>Online learning is free right now:</strong> all live chapters, audio lectures, videos, summaries, and <strong>unlimited practice tests</strong> require no payment.
                   </p>
                 </div>
                 <div className="flex items-start gap-2 rounded-xl bg-secondary/50 border border-border/60 p-2.5">
                   <Download className="size-4 text-primary shrink-0 mt-0.5" />
                   <p>
-                    <strong className="text-foreground">Study Coins</strong> are free reward points earned by studying. They are used only for saving audio lectures offline (10 coins per lecture).
+                    <strong className="text-foreground">Study Coins are for offline downloads only:</strong> free reward points earned by studying, spent at 10 coins per offline audio download.
                   </p>
                 </div>
                 <div className="flex items-start gap-2 rounded-xl bg-secondary/50 border border-border/60 p-2.5">
                   <Flame className="size-4 text-orange-500 shrink-0 mt-0.5" />
                   <p>
-                    If your coin balance reaches zero, online streaming and tests remain free.
+                    Invite a friend: both of you earn <strong className="text-foreground">+50 Study Coins</strong> after their first lesson. Even at 0 coins, everything online stays free.
                   </p>
                 </div>
               </div>
@@ -509,7 +546,7 @@ function Home() {
               Start with a chapter
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Only classes and subjects with live chapters are shown below.
+              Subjects and counts below reflect only chapters with published lessons.
             </p>
           </div>
           <Button asChild className="rounded-full self-start sm:self-auto text-xs font-bold gap-1.5 shadow-xs">
@@ -585,11 +622,13 @@ function Home() {
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
           {liveClassSubjects.map((sub) => {
             const Icon = getSubjectIcon(sub.name);
-            const audioTotal = sub.chapters.reduce(
+            const liveChaps = sub.chapters.filter((ch) => ch.lessonCount > 0);
+            const emptyCount = sub.chapters.length - liveChaps.length;
+            const audioTotal = liveChaps.reduce(
               (sum, ch) => sum + ch.lessons.filter((l) => l.hasAudio).length,
               0,
             );
-            const chapLabel = sub.chapters.length === 1 ? "Chapter" : "Chapters";
+            const chapLabel = liveChaps.length === 1 ? "Chapter" : "Chapters";
             const audioLabel = audioTotal === 1 ? "Audio" : "Audios";
 
             return (
@@ -607,15 +646,15 @@ function Home() {
                         <Icon className="size-5" />
                       </div>
                       <Badge variant="secondary" className="rounded-full font-bold text-[11px]">
-                        {sub.chapters.length} {chapLabel} · {audioTotal} {audioLabel}
+                        {liveChaps.length} {chapLabel} · {audioTotal} {audioLabel}
                       </Badge>
                     </div>
                     <h3 className="font-display text-lg font-bold text-foreground group-hover:text-primary transition-colors">
                       {sub.name}
                     </h3>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      {sub.description ||
-                        `Live lessons and notes for ${classLabel(selectedClass)} ${sub.name}.`}
+                      {subjectSummary(sub.name, sub.class_level)}
+                      {emptyCount > 0 ? ` (${emptyCount} more coming soon.)` : ""}
                     </p>
                   </div>
                   <div className="flex items-center text-xs font-bold text-primary gap-1 pt-2 border-t border-border/40">
@@ -709,7 +748,100 @@ function Home() {
         )}
       </section>
 
-      {/* 5. FINAL CALL TO ACTION & AI DISCLOSURE */}
+      {/* 5. PARENT-FACING TRUST SECTION */}
+      <section className="mx-auto w-full max-w-6xl px-4">
+        <div className="rounded-3xl border border-border/80 bg-card p-6 sm:p-10 shadow-sm space-y-6">
+          <div className="space-y-2 max-w-2xl">
+            <Badge variant="outline" className="text-xs font-bold uppercase tracking-wider text-primary border-primary/40">
+              <ShieldCheck className="size-3.5 mr-1.5" /> For Parents
+            </Badge>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+              Calm, transparent learning you can verify yourself
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              No fake testimonials, no countdown timers, and no surprise charges. Here are the facts about who teaches, how the daily routine works, and how to reach us.
+            </p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {/* Who teaches */}
+            <div className="rounded-2xl border border-border/70 bg-secondary/25 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                <Building2 className="size-4 text-primary shrink-0" />
+                <span>Who teaches</span>
+              </div>
+              <ul className="text-xs text-muted-foreground space-y-1 leading-relaxed">
+                <li><strong className="text-foreground">Ritesh Sir</strong> — IIT Bombay, Engineering Physics (2004)</li>
+                <li>Resonance Kota (2005–2007): Senior Physics Faculty</li>
+                <li>Resonance Bhopal Centre (2007–2010): Centre Head</li>
+                <li>22 years teaching · 20,000+ students (200+ IIT, 1,000+ NIT selections)</li>
+                <li>Physics Faculty, Durrani Academy, Bhopal</li>
+              </ul>
+            </div>
+
+            {/* Why audio-first */}
+            <div className="rounded-2xl border border-border/70 bg-secondary/25 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                <Clock className="size-4 text-primary shrink-0" />
+                <span>Why audio-first works</span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                A calm 15-minute daily loop — listen screen-free while walking or revising, check short notes, then take a quick quiz. Less mindless scrolling, more consistent recall in simple Hinglish.
+              </p>
+              <a
+                href={SITE_CONTACT.youtubeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400 hover:underline pt-1"
+              >
+                <Youtube className="size-3.5 shrink-0" />
+                <span>YouTube: 27,000+ subscribers</span>
+              </a>
+            </div>
+
+            {/* What is free & Study Coins */}
+            <div className="rounded-2xl border border-border/70 bg-secondary/25 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                <Coins className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Free &amp; transparent</span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                All live online chapters, audio lectures, summaries, and <strong className="text-foreground">unlimited practice tests</strong> are free right now — no card or payment required. Study Coins are free reward points used only for offline audio downloads (10 coins/lecture).
+              </p>
+              <Link to="/wallet" className="text-xs font-bold text-primary hover:underline inline-block">
+                Read Study Coins rules →
+              </Link>
+            </div>
+
+            {/* Contact & Policies */}
+            <div className="rounded-2xl border border-border/70 bg-secondary/25 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                <MessageCircle className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Direct contact &amp; safety</span>
+              </div>
+              <ul className="text-xs text-muted-foreground space-y-1.5 leading-relaxed">
+                <li>
+                  <a href={SITE_CONTACT.whatsappUrl} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+                    WhatsApp: {SITE_CONTACT.whatsappNumber}
+                  </a>
+                </li>
+                <li>
+                  <a href={`mailto:${SITE_CONTACT.email}`} className="inline-flex items-center gap-1 hover:text-primary hover:underline">
+                    <Mail className="size-3 shrink-0" /> {SITE_CONTACT.email}
+                  </a>
+                </li>
+                <li className="pt-1">
+                  <Link to="/privacy" className="text-primary font-semibold hover:underline">Privacy Policy</Link>
+                  {" · "}
+                  <Link to="/terms" className="text-primary font-semibold hover:underline">Terms of Use</Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. FINAL CALL TO ACTION */}
       <section className="mx-auto w-full max-w-6xl px-4">
         <div className="rounded-3xl border border-primary/30 bg-gradient-to-r from-primary/15 via-orange-500/10 to-amber-500/15 p-6 sm:p-10 text-center space-y-4 shadow-sm w-full min-w-0">
           <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground max-w-xl mx-auto leading-tight">
@@ -730,21 +862,119 @@ function Home() {
               </Link>
             </Button>
           </div>
-          <p className="pt-3 border-t border-border/40 max-w-2xl mx-auto text-[11px] sm:text-xs text-muted-foreground leading-relaxed">
-            Audio lectures use AI-synthesised voice from Ritesh Sir&apos;s notes, reviewed by Ritesh Sir. Spot an error?{" "}
-            <a
-              href={SITE_CONTACT.whatsappUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
-            >
-              Report on WhatsApp
-            </a>
-            .
-          </p>
         </div>
       </section>
     </div>
+  );
+}
+
+/** Playable Sample MCQ — no signup required, keyboard accessible */
+function PlayableSampleMcq({ testId }: { testId: string | null }) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const answered = selected !== null;
+  const isCorrect = selected === SAMPLE_MCQ.correctIndex;
+
+  return (
+    <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0">
+      <div className="space-y-3 min-w-0">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider">
+            <Zap className="size-3.5 shrink-0" /> Try a Quick Question
+          </span>
+          <Badge className="bg-secondary text-foreground text-[10px] font-bold shrink-0">
+            Interactive
+          </Badge>
+        </div>
+
+        <p className="text-xs sm:text-sm font-semibold text-foreground leading-snug break-words">
+          Q: {SAMPLE_MCQ.question}
+        </p>
+
+        <div className="space-y-1.5 text-xs" role="group" aria-label="Sample MCQ options">
+          {SAMPLE_MCQ.options.map((opt, idx) => {
+            const isPicked = selected === idx;
+            const isRightOption = idx === SAMPLE_MCQ.correctIndex;
+            const letter = String.fromCharCode(65 + idx);
+
+            return (
+              <button
+                key={opt}
+                type="button"
+                aria-pressed={isPicked}
+                disabled={answered}
+                onClick={() => setSelected(idx)}
+                className={cn(
+                  "w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+                  !answered &&
+                    "border-border/70 bg-secondary/30 text-foreground hover:border-primary/60 hover:bg-primary/5 cursor-pointer",
+                  answered && isRightOption &&
+                    "border-emerald-500 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200 font-semibold",
+                  answered && isPicked && !isRightOption &&
+                    "border-destructive bg-destructive/10 text-destructive font-semibold",
+                  answered && !isPicked && !isRightOption &&
+                    "border-border/50 bg-secondary/20 text-muted-foreground opacity-70",
+                )}
+              >
+                <span>
+                  <strong className="mr-1.5">{letter}.</strong>
+                  {opt}
+                </span>
+                {answered && isRightOption && (
+                  <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                )}
+                {answered && isPicked && !isRightOption && (
+                  <XCircle className="size-4 text-destructive shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {answered ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className={cn(
+              "rounded-xl border p-2.5 text-[11px] leading-relaxed space-y-1",
+              isCorrect
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
+                : "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200",
+            )}
+          >
+            <p className="font-bold">
+              {isCorrect ? "Correct! Well done." : "Not quite — correct answer is B."}
+            </p>
+            <p>
+              <strong>Solution:</strong> {SAMPLE_MCQ.solution}
+            </p>
+          </div>
+        ) : (
+          <p className="text-[11px] text-muted-foreground">
+            Tap an option above to check your answer and reveal the explanation.
+          </p>
+        )}
+      </div>
+
+      <div className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2">
+        {answered && (
+          <button
+            type="button"
+            onClick={() => setSelected(null)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+          >
+            <RotateCcw className="size-3" /> Try again
+          </button>
+        )}
+        <Link
+          to={testId ? "/test/$testId" : "/learn"}
+          params={testId ? ({ testId } as any) : undefined}
+          search={testId ? undefined : {}}
+          className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1 ml-auto"
+        >
+          Try a full chapter test free <ArrowRight className="size-3.5" />
+        </Link>
+      </div>
+    </Card>
   );
 }
 
@@ -757,7 +987,7 @@ function SampleAudioPlayer() {
   const [speed, setSpeed] = useState<number>(1);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const MAX_SAMPLE_DURATION = 120; // 2 minutes (120s)
+  const MAX_SAMPLE_DURATION = 120;
 
   const togglePlay = () => {
     const audio = audioRef.current;
@@ -850,7 +1080,6 @@ function SampleAudioPlayer() {
           </p>
         </div>
 
-        {/* Waveform */}
         <div className="flex items-center justify-center gap-1 h-12 bg-secondary/40 rounded-2xl p-2 px-3 overflow-hidden w-full">
           {[40, 75, 30, 90, 60, 100, 45, 80, 55, 95, 35, 85, 50, 70, 90, 40, 65, 85].map((h, i) => (
             <span
@@ -876,7 +1105,6 @@ function SampleAudioPlayer() {
           </div>
         )}
 
-        {/* Progress Bar */}
         <div className="space-y-1 w-full">
           <div className="h-1.5 rounded-full bg-secondary overflow-hidden w-full">
             <div
@@ -910,37 +1138,53 @@ function SampleAudioPlayer() {
         />
       </div>
 
-      <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-2 min-w-0">
-        <Button
-          size="sm"
-          onClick={togglePlay}
-          className="rounded-full text-xs font-bold gap-1.5 px-3.5 shadow-sm shrink-0"
-        >
-          {buffering ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : playing ? (
-            <Pause className="size-3.5" />
-          ) : (
-            <Play className="size-3.5 fill-current" />
-          )}
-          <span>{buffering ? "Loading…" : playing ? "Pause" : "Play 2 Min"}</span>
-        </Button>
+      <div className="space-y-2.5 pt-2 border-t border-border/40">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <Button
+            size="sm"
+            onClick={togglePlay}
+            className="rounded-full text-xs font-bold gap-1.5 px-3.5 shadow-sm shrink-0"
+          >
+            {buffering ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : playing ? (
+              <Pause className="size-3.5" />
+            ) : (
+              <Play className="size-3.5 fill-current" />
+            )}
+            <span>{buffering ? "Loading…" : playing ? "Pause" : "Play 2 Min"}</span>
+          </Button>
 
-        <div className="flex items-center gap-1 bg-secondary/80 rounded-full p-0.5 shrink-0">
-          {[1, 1.25, 1.5].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setSpeed(s)}
-              className={cn(
-                "rounded-full px-2 py-0.5 text-[10px] font-bold transition-all",
-                speed === s ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {s}x
-            </button>
-          ))}
+          <div className="flex items-center gap-1 bg-secondary/80 rounded-full p-0.5 shrink-0">
+            {[1, 1.25, 1.5].map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSpeed(s)}
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[10px] font-bold transition-all",
+                  speed === s ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {s}x
+              </button>
+            ))}
+          </div>
         </div>
+
+        {/* AI Voice Disclosure at the point of listening */}
+        <p className="text-[10px] leading-relaxed text-muted-foreground">
+          AI-synthesised voice from Ritesh Sir&apos;s notes, reviewed by Ritesh Sir. Spot an error?{" "}
+          <a
+            href={SITE_CONTACT.whatsappUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+          >
+            Report on WhatsApp
+          </a>
+          .
+        </p>
       </div>
     </Card>
   );

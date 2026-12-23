@@ -100,10 +100,17 @@ export default function LearnIndex() {
     });
   }, [allSubjects, effectiveClass]);
 
-  // Check if any chapters exist for this class
+  // Check live vs empty chapters for this class
+  const liveChaptersInClass = useMemo(() => {
+    return classSubjects.reduce(
+      (acc, s) => acc + (s.chapters?.filter((c) => (c.lessonCount ?? c.lessons?.length ?? 0) > 0).length ?? 0),
+      0,
+    );
+  }, [classSubjects]);
   const totalChaptersInClass = useMemo(() => {
     return classSubjects.reduce((acc, s) => acc + (s.chapters?.length ?? 0), 0);
   }, [classSubjects]);
+  const comingSoonChaptersInClass = Math.max(0, totalChaptersInClass - liveChaptersInClass);
 
   const isClassComingSoon = totalChaptersInClass === 0;
 
@@ -350,7 +357,7 @@ export default function LearnIndex() {
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2.5 py-0.5 rounded-full shrink-0">
-                ⚡ 60-Sec Memory Boost
+                60-Sec Memory Boost
               </span>
               <span className="text-xs text-muted-foreground font-semibold truncate hidden xs:inline">
                 Spaced Repetition & Weak Spot Drill
@@ -386,7 +393,7 @@ export default function LearnIndex() {
                 <Clock className="size-3.5 animate-spin" /> Recording in Progress
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-                🚀 {classLabel(activeClass)} Audio Library is Launching Soon!
+                {classLabel(activeClass)} Audio Library is Launching Soon
               </h2>
               <p className="text-sm text-muted-foreground leading-relaxed">
                 Audio lectures, revision summaries, and chapter quizzes for <strong className="text-foreground">{classLabel(activeClass)}</strong> are being prepared under the guidance of <strong>Ritesh Sir</strong> (IIT Bombay, 2004 · 22 years of teaching experience).
@@ -436,7 +443,7 @@ export default function LearnIndex() {
                         <SubIcon className="size-5" />
                       </div>
                       <Badge variant="secondary" className="rounded-full text-[10px] font-bold">
-                        🎙️ In Production
+                        In Production
                       </Badge>
                     </div>
                     <div>
@@ -468,7 +475,8 @@ export default function LearnIndex() {
                 <Layers className="size-3.5 text-primary" /> Select Subject
               </span>
               <span className="text-xs text-muted-foreground font-semibold">
-                {totalChaptersInClass} Chapters Available
+                {liveChaptersInClass} {liveChaptersInClass === 1 ? "Live Chapter" : "Live Chapters"}
+                {comingSoonChaptersInClass > 0 ? ` · ${comingSoonChaptersInClass} Coming Soon` : ""}
               </span>
             </div>
 
@@ -658,23 +666,49 @@ export default function LearnIndex() {
 
                   {/* Footer & CTA */}
                   <div className="space-y-3 pt-3 border-t border-border/50 w-full min-w-0">
-                    {/* Media Pills */}
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] font-semibold text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 text-primary bg-primary/10 px-2 py-0.5 rounded-full shrink-0">
-                        <Headphones className="size-3" /> Audio
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full shrink-0">
-                        <PlayCircle className="size-3" /> Video
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full shrink-0">
-                        <FileText className="size-3" /> Notes
-                      </span>
-                      {chapter.testId && (
-                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full shrink-0">
-                          <Sparkles className="size-3" /> Quiz
-                        </span>
-                      )}
-                    </div>
+                    {/* Media Pills — strictly derived from actual chapter content */}
+                    {(() => {
+                      const hasAnyAudio = chapLessons.some((l: any) => Boolean(l.hasAudio));
+                      const hasAnyVideo = chapLessons.some((l: any) => Boolean(l.hasVideo));
+                      const hasAnyNotes = chapLessons.some((l: any) => Boolean(l.hasSummary || l.hasPdf));
+                      const hasQuiz = Boolean(chapter.testId) || chapLessons.some((l: any) => Boolean(l.hasQuiz));
+                      const isEmpty = chapLessons.length === 0 || (!hasAnyAudio && !hasAnyVideo && !hasAnyNotes && !hasQuiz);
+
+                      if (isEmpty) {
+                        return (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                            <span className="inline-flex items-center gap-1 text-muted-foreground bg-secondary px-2.5 py-0.5 rounded-full">
+                              <Clock className="size-3" /> Coming soon
+                            </span>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] font-semibold text-muted-foreground">
+                          {hasAnyAudio && (
+                            <span className="inline-flex items-center gap-1 text-primary bg-primary/10 px-2 py-0.5 rounded-full shrink-0">
+                              <Headphones className="size-3" /> Audio
+                            </span>
+                          )}
+                          {hasAnyVideo && (
+                            <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full shrink-0">
+                              <PlayCircle className="size-3" /> Video
+                            </span>
+                          )}
+                          {hasAnyNotes && (
+                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full shrink-0">
+                              <FileText className="size-3" /> Notes
+                            </span>
+                          )}
+                          {hasQuiz && (
+                            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full shrink-0">
+                              <Sparkles className="size-3" /> Quiz
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     <div className="flex items-center gap-2 pt-1 w-full">
                       <Button

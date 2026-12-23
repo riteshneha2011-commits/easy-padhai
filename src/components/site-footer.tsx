@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Mail, MessageCircle, Youtube, BookOpen } from "lucide-react";
+import { Mail, MessageCircle, Youtube, Instagram, BookOpen } from "lucide-react";
 
 export const SITE_CONTACT = {
   whatsappNumber: "+91 70005 88028",
@@ -9,6 +9,8 @@ export const SITE_CONTACT = {
   email: "ritesh.bhopal@gmail.com",
   youtubeUrl: "https://www.youtube.com/@PhysicsbyRitesh",
   youtubeLabel: "Physics by Ritesh (27,000+ subscribers)",
+  instagramUrl: "https://www.instagram.com/physicsbyriteshsir",
+  instagramLabel: "@physicsbyriteshsir",
 } as const;
 
 export function SiteFooter() {
@@ -25,7 +27,7 @@ export function SiteFooter() {
               <span>Easy Padhai</span>
             </Link>
             <p className="text-xs text-muted-foreground leading-relaxed max-w-xs">
-              Audio-first learning for Class 9–12 students in simple Hinglish: Listen, Watch, Revise, and Practice. Created under the guidance of Ritesh Sir (IIT Bombay, 2004).
+              Audio-first learning for Class 9–12 students in simple Hinglish: Listen, Watch, Revise, and Practice. Guided by Ritesh Sir (IIT Bombay, Engineering Physics, 2004).
             </p>
           </div>
 
@@ -91,6 +93,17 @@ export function SiteFooter() {
                   <span>YouTube: Physics by Ritesh</span>
                 </a>
               </li>
+              <li>
+                <a
+                  href={SITE_CONTACT.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 hover:text-pink-600 dark:hover:text-pink-400 transition-colors"
+                >
+                  <Instagram className="size-3.5 shrink-0" />
+                  <span>Instagram: {SITE_CONTACT.instagramLabel}</span>
+                </a>
+              </li>
             </ul>
           </div>
 
@@ -116,7 +129,7 @@ export function SiteFooter() {
         </div>
 
         <div className="border-t border-border/60 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <p>© {new Date().getFullYear()} Easy Padhai · Guided by Ritesh Sir, Bhopal.</p>
+          <p>© {new Date().getFullYear()}{" "}Easy Padhai · Guided by Ritesh Sir, Bhopal.</p>
           <p>Class 9–12 learning + Class 5 EVS Foundation preview.</p>
         </div>
       </div>

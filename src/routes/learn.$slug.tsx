@@ -320,7 +320,7 @@ function ChapterPage() {
   const targetNextChapter = nextAudioChapter || nextChapter;
 
   const handleAdvanceToNextChapter = (nextChap: any) => {
-    toast.info(`🎉 Chapter completed! Moving to next chapter: "${nextChap.title}"`, {
+    toast.info(`Chapter completed. Moving to next chapter: "${nextChap.title}"`, {
       duration: 3500,
     });
 
@@ -542,7 +542,7 @@ function ChapterPage() {
         >
           {siblingChapters.map((sc: any, idx: number) => (
             <option key={sc.id} value={sc.id} className="bg-popover text-foreground py-1 font-medium">
-              {idx + 1}. {sc.title}{sc.hasAudio ? " 🎙️" : ""}
+              {idx + 1}. {sc.title}{sc.hasAudio ? " (Audio)" : ""}
             </option>
           ))}
         </select>
@@ -603,7 +603,7 @@ function ChapterPage() {
               </span>
             ) : (lesson.isFree || index === 0) ? (
               <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                🎉 Free Audio
+                Free Preview
               </span>
             ) : isUnlocked ? (
               <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
@@ -611,7 +611,7 @@ function ChapterPage() {
               </span>
             ) : (
               <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                🪙 Unlock
+                Sign in free
               </span>
             )}
             {lesson.test && (
@@ -684,21 +684,6 @@ function ChapterPage() {
             {chapter.title}
           </span>
         </div>
-
-        {test && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold shadow-sm hover:border-primary/50"
-            onClick={() =>
-              user
-                ? navigate({ to: "/test/$testId", params: { testId: test.id } })
-                : navigate({ to: "/auth" })
-            }
-          >
-            <Sparkles className="size-3.5 text-primary" /> Take Chapter Test
-          </Button>
-        )}
       </div>
 
       {/* Mobile Sticky Bar & Trigger (Visible only on < lg) */}
@@ -990,20 +975,6 @@ function ChapterPage() {
                 </div>
               )}
 
-              {test && (
-                <Button
-                  size="sm"
-                  className="w-full rounded-xl shadow-glow font-semibold text-xs h-9"
-                  onClick={() =>
-                    user
-                      ? navigate({ to: "/test/$testId", params: { testId: test.id } })
-                      : navigate({ to: "/auth" })
-                  }
-                >
-                  <Sparkles className="size-3.5 mr-1" /> Take Chapter Test
-                </Button>
-              )}
-
               <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-0">
                 <div className="flex items-center justify-between px-0.5 pb-0.5">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -1027,6 +998,7 @@ function ChapterPage() {
             <Card id="lesson-player" className="shadow-card rounded-2xl sm:rounded-3xl border-border/70 p-4 sm:p-6 w-full min-w-0 overflow-hidden scroll-mt-16">
               <LessonPanel
                 lesson={active}
+                chapterTest={test}
                 isAlreadyUnlocked={Boolean(isStaff) || unlockedLessonIds.has(active.id)}
                 isFirstLesson={activeIndex === 0}
                 isUnlocksLoading={chapterUnlocksQuery.isLoading}
@@ -1198,7 +1170,7 @@ function ChapterPage() {
         open={victoryOpen}
         xpEarned={victoryXp}
         creditsEarned={victoryCredits}
-        title={nextLesson ? "Lesson Completed! 🎉" : "Chapter Finished! 🏆"}
+        title={nextLesson ? "Lesson Completed" : "Chapter Finished"}
         message={
           nextLesson
             ? `Great job on completing "${active?.title ?? "this lesson"}". Keep up the momentum!`
@@ -1208,7 +1180,7 @@ function ChapterPage() {
           nextLesson
             ? `Next: ${nextLesson.title}`
             : test
-            ? "Take Chapter Quiz ✨"
+            ? "Take Chapter Quiz"
             : nextChapter
             ? `Go to Next Chapter: ${nextChapter.title} ➔`
             : "Explore All Chapters"
@@ -1241,6 +1213,7 @@ type ResourceTab = {
 
 function LessonPanel({
   lesson,
+  chapterTest,
   isAlreadyUnlocked,
   isFirstLesson,
   isUnlocksLoading,
@@ -1266,6 +1239,7 @@ function LessonPanel({
   referralCode,
 }: {
   lesson: Lesson;
+  chapterTest?: { id: string; title: string; duration_minutes: number | null } | null;
   isAlreadyUnlocked: boolean;
   isFirstLesson: boolean;
   isUnlocksLoading: boolean;
@@ -1374,7 +1348,7 @@ function LessonPanel({
       void accessQuery.refetch();
       void queryClient.invalidateQueries({ queryKey: ["chapter"] });
       soundFx.playSuccess();
-      toast.success(`🎉 "${lesson.title}" is now LIVE! Enjoy learning.`);
+      toast.success(`"${lesson.title}" is now LIVE.`);
     }, msUntil);
 
     return () => clearTimeout(timer);
@@ -1412,7 +1386,7 @@ function LessonPanel({
     }
 
     if (!signedIn) {
-      toast.info("🎙️ Podcast Mode: Please sign in to unlock the next lecture.");
+      toast.info("Podcast Mode: Please sign in to continue to the next lecture.");
       return;
     }
 
@@ -1455,7 +1429,7 @@ function LessonPanel({
       void queryClient.invalidateQueries({ queryKey: ["lesson-bookmarks"] });
       soundFx.playClick();
       if (res.bookmarked) {
-        toast.success("Saved to My Revision (Visit again)! ⭐");
+        toast.success("Saved to your Revision list.");
       } else {
         toast.info("Removed from Revision list");
       }
@@ -1509,7 +1483,7 @@ function LessonPanel({
       );
       setIsOfflineReady(true);
       soundFx.playSuccess();
-      toast.success("Saved to offline! −10 Study Coins · Listen anytime without internet 📥");
+      toast.success("Saved offline (−10 Study Coins). Listen anytime without internet.");
     } catch (err: any) {
       toast.error(err?.message || "Could not download for offline.");
     } finally {
@@ -1710,6 +1684,7 @@ function LessonPanel({
             isPodcastMode={isPodcastMode}
             onTogglePodcastMode={onTogglePodcastMode}
             userCredits={currentBalance}
+            signedIn={signedIn}
             onShare={() => setShareOpen(true)}
           />
         );
@@ -2144,27 +2119,6 @@ function LessonPanel({
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {lesson.test && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                if (locked) {
-                  setTabKey("quiz");
-                  toast.info("Please sign in or create a free account to take the quiz.");
-                  return;
-                }
-                userId
-                  ? navigate({ to: "/test/$testId", params: { testId: lesson.test!.id } })
-                  : navigate({ to: "/auth" });
-              }}
-              className="rounded-full text-xs font-bold h-8 gap-1.5 border-primary/50 text-primary hover:bg-primary/10"
-            >
-              {locked ? <Lock className="size-3.5 text-amber-500" /> : <Sparkles className="size-3.5" />}
-              <span>Take Quiz</span>
-            </Button>
-          )}
-
           {isOfflineReady ? (
             <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 text-emerald-600 text-xs font-bold">
               <Check className="size-3.5" />
@@ -2305,102 +2259,251 @@ function LessonPanel({
             </div>
           )}
 
-          {tabs.length > 1 && (
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 rounded-2xl bg-secondary/60 p-1.5 w-full min-w-0">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setTabKey(tab.key)}
-                  className={cn(
-                    "flex-1 min-w-[70px] sm:min-w-0 flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-2 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold transition-all",
-                    activeTab?.key === tab.key
-                      ? "bg-card text-foreground shadow-card"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <tab.icon className="size-3.5 sm:size-4 shrink-0" />
-                  <span className="truncate">{tab.label}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          {/* 4-Step Learning Journey Stepper: Listen -> Watch -> Revise -> Practice */}
+          {(() => {
+            const practiceTest = lesson.test || chapterTest || null;
+            const audioTab = tabs.find((t) => t.key === "audio") ?? null;
+            const videoTab = tabs.find((t) => t.key === "video") ?? null;
+            const summaryTab = tabs.find((t) => t.key === "summary") ?? null;
+            const pdfTab = tabs.find((t) => t.key === "pdf") ?? null;
+            const quizTab = tabs.find((t) => t.key === "quiz") ?? null;
 
-          {locked && !isKnownUnlocked && !accessQuery.isLoading && (
-            <div className="rounded-2xl sm:rounded-3xl border border-dashed border-primary/40 bg-primary/5 p-4 sm:p-6 text-center min-w-0">
-              <span className="mx-auto grid size-10 sm:size-12 place-items-center rounded-2xl bg-primary/15 text-amber-500">
-                <Lock className="size-5 sm:size-6" />
-              </span>
-              <h3 className="mt-3 font-display text-base sm:text-lg font-bold">
-                {isSharedUrl && !isGuestEligible
-                  ? "2 Free Shared Lectures Completed"
-                  : `Unlock this lecture for ${access?.cost ?? 10} credits`}
-              </h3>
-              <p className="mx-auto mt-1 max-w-md text-xs sm:text-sm text-muted-foreground">
-                {isSharedUrl && !isGuestEligible
-                  ? "आपने 2 मुफ़्त शेयर्ड लेक्चर्स सुन लिए हैं। Easy Padhai के सभी लाइव लेक्चर्स, टेस्ट्स और नोट्स को ऑनलाइन फ्री एक्सेस करने के लिए साइन-इन करें।"
-                  : "All live lectures, notes, and tests are free online when you sign in. Sign in to continue this chapter."}
-              </p>
-              {signedIn ? (
-                <div className="mt-4 flex flex-col items-center gap-2 w-full">
-                  <Button className="w-full sm:w-auto rounded-full font-bold shadow-glow gap-2" disabled={unlocking || accessQuery.isLoading} onClick={onUnlock}>
-                    {unlocking ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" /> Unlocking Lecture...
-                      </>
-                    ) : (
-                      <>
-                        <Unlock className="size-4" /> Unlock All Resources · {access?.cost ?? 10} credits
-                      </>
-                    )}
-                  </Button>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                    <Coins className="size-3.5" /> Balance: {currentBalance} credits ·{" "}
-                    <Link to="/wallet" className="text-primary underline-offset-4 hover:underline">
-                      earn more
-                    </Link>
-                  </span>
+            const fourSteps = [
+              {
+                key: "listen",
+                step: 1,
+                label: "Listen",
+                icon: Headphones,
+                available: Boolean(audioTab),
+                hint: audioTab ? "Listen to the audio lecture" : "Audio for this lesson is coming soon.",
+                render: () =>
+                  audioTab ? (
+                    audioTab.render()
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-border/80 bg-secondary/25 p-6 text-center space-y-1.5">
+                      <Headphones className="size-7 text-muted-foreground mx-auto" />
+                      <p className="text-sm font-bold text-foreground">Listen — Coming soon</p>
+                      <p className="text-xs text-muted-foreground">Audio narration for this lesson has not been uploaded yet.</p>
+                    </div>
+                  ),
+              },
+              {
+                key: "watch",
+                step: 2,
+                label: "Watch",
+                icon: PlayCircle,
+                available: Boolean(videoTab),
+                hint: videoTab ? "Watch the visual explanation" : "Video for this lesson is coming soon.",
+                render: () =>
+                  videoTab ? (
+                    videoTab.render()
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-border/80 bg-secondary/25 p-6 text-center space-y-1.5">
+                      <PlayCircle className="size-7 text-muted-foreground mx-auto" />
+                      <p className="text-sm font-bold text-foreground">Watch — Coming soon</p>
+                      <p className="text-xs text-muted-foreground">No video has been added for this lesson yet.</p>
+                    </div>
+                  ),
+              },
+              {
+                key: "revise",
+                step: 3,
+                label: "Revise",
+                icon: BookOpen,
+                available: Boolean(summaryTab || pdfTab),
+                hint:
+                  summaryTab || pdfTab
+                    ? "Short summary and notes for quick revision"
+                    : "Revision notes for this lesson are coming soon.",
+                render: () => {
+                  if (!summaryTab && !pdfTab) {
+                    return (
+                      <div className="rounded-2xl border border-dashed border-border/80 bg-secondary/25 p-6 text-center space-y-1.5">
+                        <BookOpen className="size-7 text-muted-foreground mx-auto" />
+                        <p className="text-sm font-bold text-foreground">Revise — Coming soon</p>
+                        <p className="text-xs text-muted-foreground">Summary notes for this lesson have not been added yet.</p>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="space-y-4">
+                      {summaryTab && summaryTab.render()}
+                      {pdfTab && pdfTab.render()}
+                    </div>
+                  );
+                },
+              },
+              {
+                key: "practice",
+                step: 4,
+                label: "Practice",
+                icon: Sparkles,
+                available: Boolean(practiceTest),
+                hint: practiceTest
+                  ? "Free · unlimited practice with instant explanations"
+                  : "Practice test for this lesson is coming soon.",
+                render: () => {
+                  if (!practiceTest) {
+                    return (
+                      <div className="rounded-2xl border border-dashed border-border/80 bg-secondary/25 p-6 text-center space-y-1.5">
+                        <Sparkles className="size-7 text-muted-foreground mx-auto" />
+                        <p className="text-sm font-bold text-foreground">Practice — Coming soon</p>
+                        <p className="text-xs text-muted-foreground">No practice test is live for this lesson or chapter yet.</p>
+                      </div>
+                    );
+                  }
+                  if (quizTab && lesson.test) {
+                    return quizTab.render();
+                  }
+                  return (
+                    <div className="rounded-2xl border border-primary/30 bg-primary/5 p-6 sm:p-8 text-center space-y-4 shadow-sm">
+                      <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-md">
+                        <Sparkles className="size-6" />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="font-display text-lg sm:text-xl font-bold text-foreground">
+                          {practiceTest.title}
+                        </h4>
+                        <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+                          Free · unlimited practice. Instant scoring and step-by-step explanations after submission.
+                        </p>
+                      </div>
+                      <Button
+                        size="lg"
+                        className="rounded-full shadow-glow font-bold gap-2 px-8"
+                        onClick={() =>
+                          userId
+                            ? navigate({ to: "/test/$testId", params: { testId: practiceTest.id } })
+                            : navigate({ to: "/auth" })
+                        }
+                      >
+                        <Sparkles className="size-4" />{" "}
+                        {userId ? "Start Practice Test" : "Sign in Free to Practice"}
+                      </Button>
+                    </div>
+                  );
+                },
+              },
+            ];
+
+            const activeStepKey =
+              tabKey === "audio"
+                ? "listen"
+                : tabKey === "video"
+                ? "watch"
+                : tabKey === "summary" || tabKey === "pdf"
+                ? "revise"
+                : tabKey === "quiz"
+                ? "practice"
+                : fourSteps.find((s) => s.available)?.key || "listen";
+
+            const activeStepObj = fourSteps.find((s) => s.key === activeStepKey) ?? fourSteps[0];
+            const readyCount = fourSteps.filter((s) => s.available).length;
+
+            const selectStep = (key: string) => {
+              if (key === "listen") setTabKey("audio");
+              else if (key === "watch") setTabKey("video");
+              else if (key === "revise") setTabKey(summaryTab ? "summary" : "pdf");
+              else setTabKey("quiz");
+            };
+
+            return (
+              <div className="space-y-4 min-w-0 w-full">
+                {/* Stepper Header & Progress */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground px-0.5">
+                    <span className="uppercase tracking-wider">4-Step Lesson Journey</span>
+                    <span>
+                      {readyCount} of 4 steps live{done ? " · Lesson Completed" : ""}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 rounded-2xl bg-secondary/60 p-1.5 w-full min-w-0">
+                    {fourSteps.map((s) => {
+                      const isActive = activeStepObj.key === s.key;
+                      return (
+                        <button
+                          key={s.key}
+                          type="button"
+                          onClick={() => selectStep(s.key)}
+                          className={cn(
+                            "flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                            isActive
+                              ? "bg-card text-foreground shadow-card ring-1 ring-primary/30"
+                              : s.available
+                              ? "text-muted-foreground hover:text-foreground hover:bg-card/50"
+                              : "text-muted-foreground/60 hover:text-muted-foreground",
+                          )}
+                        >
+                          <s.icon className={cn("size-3.5 shrink-0", isActive && "text-primary")} />
+                          <span>
+                            {s.step}. {s.label}
+                          </span>
+                          {!s.available && (
+                            <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-secondary text-muted-foreground">
+                              Soon
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              ) : (
-                <Button asChild className="mt-4 w-full sm:w-auto rounded-full font-bold">
-                  <Link to="/auth">Sign in — get {CREDIT_REWARDS.welcome} free credits</Link>
-                </Button>
-              )}
-            </div>
-          )}
 
-          {activeTab ? (
-            <div className="space-y-3 min-w-0 w-full">
-              <p className="text-xs sm:text-sm text-muted-foreground">{activeTab.hint}</p>
-              {activeTab.render()}
-            </div>
-          ) : (
-            !locked && (
-              <p className="rounded-2xl bg-secondary/50 p-4 sm:p-5 text-sm text-muted-foreground">
-                No media has been added to this lesson yet.
-              </p>
-            )
-          )}
+                {/* Guest Preview Notice (no fake balance!) */}
+                {!userId && !locked && (
+                  <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <span className="text-foreground font-medium">
+                      You&apos;re listening to a free preview — sign in free to unlock all lectures and track progress.
+                    </span>
+                    <Button asChild size="sm" className="rounded-full font-bold text-xs h-7 px-3.5 shrink-0">
+                      <Link to="/auth">Sign in free</Link>
+                    </Button>
+                  </div>
+                )}
 
-          {/* Join Easy Padhai Free Call-to-action for Guests */}
-          {!userId && !locked && (
-            <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-background to-secondary/30 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 mt-2 shadow-xs">
-              <div className="space-y-1 text-center sm:text-left">
-                <h4 className="text-sm sm:text-base font-bold text-foreground flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
-                  <span>Liked this audio lecture?</span>
-                  <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/30">
-                    Free Online
-                  </span>
-                </h4>
-                <p className="text-xs text-muted-foreground max-w-lg leading-relaxed">
-                  Easy Padhai पर Class 9–12 के लाइव ऑडियो लेक्चर्स, शॉर्ट नोट्स और प्रैक्टिस क्विज़ साइन-इन करके ऑनलाइन फ्री सुनें और प्रैक्टिस करें।
-                </p>
+                {locked && !isKnownUnlocked && !accessQuery.isLoading && (
+                  <div className="rounded-2xl sm:rounded-3xl border border-dashed border-primary/40 bg-primary/5 p-4 sm:p-6 text-center min-w-0">
+                    <span className="mx-auto grid size-10 sm:size-12 place-items-center rounded-2xl bg-primary/15 text-amber-500">
+                      <Lock className="size-5 sm:size-6" />
+                    </span>
+                    <h3 className="mt-3 font-display text-base sm:text-lg font-bold">
+                      {isSharedUrl && !isGuestEligible
+                        ? "Free preview limit reached"
+                        : "Sign in free to continue this chapter"}
+                    </h3>
+                    <p className="mx-auto mt-1 max-w-md text-xs sm:text-sm text-muted-foreground">
+                      {isSharedUrl && !isGuestEligible
+                        ? "You've listened to 2 free shared previews. Sign in free to access all live chapters, notes, and unlimited practice tests."
+                        : "All live chapters, audio lectures, summaries, and practice tests are free online when you sign in."}
+                    </p>
+                    {signedIn ? (
+                      <Button className="mt-4 w-full sm:w-auto rounded-full font-bold shadow-glow gap-2" disabled={unlocking || accessQuery.isLoading} onClick={onUnlock}>
+                        {unlocking ? (
+                          <>
+                            <Loader2 className="size-4 animate-spin" /> Loading Lecture...
+                          </>
+                        ) : (
+                          <>
+                            <Unlock className="size-4" /> Continue Learning Free
+                          </>
+                        )}
+                      </Button>
+                    ) : (
+                      <Button asChild className="mt-4 w-full sm:w-auto rounded-full font-bold">
+                        <Link to="/auth">Sign in free to unlock all lectures</Link>
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                {/* Active Step Content */}
+                <div className="space-y-2.5 min-w-0 w-full">
+                  <p className="text-xs sm:text-sm text-muted-foreground">{activeStepObj.hint}</p>
+                  {activeStepObj.render()}
+                </div>
               </div>
-              <Button asChild size="default" className="rounded-full font-bold text-xs sm:text-sm px-6 shadow-md shadow-primary/25 shrink-0 h-10">
-                <Link to="/auth">Join Easy Padhai Free →</Link>
-              </Button>
-            </div>
-          )}
+            );
+          })()}
         </>
       )}
 

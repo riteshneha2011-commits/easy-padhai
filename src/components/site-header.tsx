@@ -13,13 +13,6 @@ import { soundFx } from "@/lib/sound-effects";
 import brandMark from "@/assets/easy-padhai-mark.png";
 import { NotificationBell } from "@/components/notification-bell";
 
-const links = [
-  { to: "/learn", label: "Learn", icon: BookOpen },
-  { to: "/offline", label: "Downloads", icon: Download },
-  { to: "/wallet", label: "🎁 Invite Friends", icon: Gift },
-  { to: "/leaderboard", label: "Leaderboard" },
-];
-
 export function SiteHeader() {
   const { user, profile, isStaff, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
@@ -27,6 +20,13 @@ export function SiteHeader() {
   const [isOffline, setIsOffline] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const fetchWallet = useServerFn(getWallet);
+  const showClassSwitcher =
+    pathname === "/" ||
+    pathname.startsWith("/learn") ||
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/revision") ||
+    pathname.startsWith("/offline") ||
+    pathname.startsWith("/test");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -101,7 +101,7 @@ export function SiteHeader() {
               </span>
             </Link>
 
-            <ClassSwitcher className="hidden sm:inline-flex" />
+            {showClassSwitcher && <ClassSwitcher className="hidden sm:inline-flex" />}
           </div>
 
           {/* Center (Desktop Quick Links - Only Core Tabs to prevent ANY overlap!) */}
@@ -169,8 +169,8 @@ export function SiteHeader() {
 
           {/* Right Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Mobile Class Switcher */}
-            <ClassSwitcher className="sm:hidden" />
+            {/* Mobile Class Switcher (only on study/curriculum routes) */}
+            {showClassSwitcher && <ClassSwitcher className="sm:hidden" />}
 
             {user ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
@@ -452,7 +452,7 @@ export function SiteHeader() {
                         Admin &amp; Growth Hub
                       </div>
                       <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
-                        ⚡ Quizzes &amp; Leads
+                        Quizzes &amp; Leads
                       </span>
                     </Link>
                   )}
