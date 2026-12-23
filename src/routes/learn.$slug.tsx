@@ -1332,9 +1332,18 @@ function LessonPanel({
     },
     staleTime: 1000 * 60 * 60, // Keep access & media URL stable for 1 hour
     gcTime: 1000 * 60 * 60,
+    retry: 2,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+
+  const [audioTimedOut, setAudioTimedOut] = useState(false);
+  useEffect(() => {
+    setAudioTimedOut(false);
+    if (!accessQuery.isLoading) return;
+    const timer = setTimeout(() => setAudioTimedOut(true), 12000);
+    return () => clearTimeout(timer);
+  }, [lesson.id, accessQuery.isLoading]);
 
   const access = accessQuery.data ?? null;
   const media = access?.media ?? null;
@@ -1576,11 +1585,53 @@ function LessonPanel({
       icon: Headphones,
       hint: "Listen to the lecture",
       render: () => {
+        if (!media?.audio && !isOfflineReady && (accessQuery.isError || audioTimedOut)) {
+          return (
+            <div className="flex flex-col items-center justify-center p-6 sm:p-8 rounded-2xl border border-destructive/30 bg-destructive/5 text-center space-y-3">
+              <Headphones className="size-8 text-destructive" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-foreground">Could not load this audio lecture</p>
+                <p className="text-xs text-muted-foreground max-w-sm">
+                  The connection took too long or failed. Please check your network and try again.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setAudioTimedOut(false);
+                  void accessQuery.refetch();
+                }}
+                className="rounded-full font-bold px-5"
+              >
+                Retry audio
+              </Button>
+            </div>
+          );
+        }
         if (!media?.audio && !isOfflineReady && accessQuery.isLoading) {
           return (
-            <div className="flex flex-col items-center justify-center p-8 rounded-2xl bg-secondary/30 text-muted-foreground animate-pulse space-y-2">
-              <Headphones className="size-8 text-primary animate-pulse" />
+            <div className="flex flex-col items-center justify-center p-8 rounded-2xl bg-secondary/30 text-muted-foreground space-y-2">
+              <Loader2 className="size-7 text-primary animate-spin" />
               <span className="text-sm font-semibold">Loading audio lecture…</span>
+              <span className="text-xs text-muted-foreground">Fetching stream link from server</span>
+            </div>
+          );
+        }
+        if (!media?.audio && !isOfflineReady && !locked) {
+          return (
+            <div className="flex flex-col items-center justify-center p-6 sm:p-8 rounded-2xl border border-border/70 bg-secondary/30 text-center space-y-3">
+              <Headphones className="size-8 text-muted-foreground" />
+              <p className="text-sm font-semibold text-foreground">Audio stream unavailable right now</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void accessQuery.refetch()}
+                className="rounded-full font-bold px-5"
+              >
+                Retry audio
+              </Button>
             </div>
           );
         }
@@ -2238,13 +2289,13 @@ function LessonPanel({
                 </div>
                 <div className="min-w-0 text-center sm:text-left">
                   <p className="text-xs sm:text-sm font-bold text-foreground flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
-                    <span>🎉 Welcome to Easy Padhai!</span>
+                    <span>Welcome to Easy Padhai</span>
                     <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                       Free Shared Lecture {Math.min(2, guestQuota.used || 1)} of 2
                     </span>
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                    पूरा ऑडियो लेक्चर बिना किसी साइन-अप के मुफ़्त सुनें। ऐसे 500+ लेक्चर्स के लिए तुरंत फ्री में जुड़ें!
+                    पूरा ऑडियो लेक्चर बिना किसी साइन-अप के सुनें। Class 9–12 के सभी लाइव लेक्चर्स और नोट्स ऑनलाइन फ्री हैं।
                   </p>
                 </div>
               </div>
@@ -2287,8 +2338,8 @@ function LessonPanel({
               </h3>
               <p className="mx-auto mt-1 max-w-md text-xs sm:text-sm text-muted-foreground">
                 {isSharedUrl && !isGuestEligible
-                  ? "आपने 2 मुफ़्त शेयर्ड लेक्चर्स एन्जॉय किए! Easy Padhai के सभी 500+ लेक्चर्स, टेस्ट्स और नोट्स को 100% मुफ़्त एक्सेस करने के लिए तुरंत 1-क्लिक में साइन-इन करें।"
-                  : "100% Free learning — zero real money charged! Lecture 1 of every chapter is completely free. Unlocking this lecture unlocks everything: Audio, Video, Full Notes, Summary, and Quick Quiz!"}
+                  ? "आपने 2 मुफ़्त शेयर्ड लेक्चर्स सुन लिए हैं। Easy Padhai के सभी लाइव लेक्चर्स, टेस्ट्स और नोट्स को ऑनलाइन फ्री एक्सेस करने के लिए साइन-इन करें।"
+                  : "All live lectures, notes, and tests are free online when you sign in. Sign in to continue this chapter."}
               </p>
               {signedIn ? (
                 <div className="mt-4 flex flex-col items-center gap-2 w-full">
@@ -2336,13 +2387,13 @@ function LessonPanel({
             <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-background to-secondary/30 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 mt-2 shadow-xs">
               <div className="space-y-1 text-center sm:text-left">
                 <h4 className="text-sm sm:text-base font-bold text-foreground flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
-                  <span>🎧 Loved this Audio Lecture?</span>
-                  <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/30">
-                    100% Free Always
+                  <span>Liked this audio lecture?</span>
+                  <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/30">
+                    Free Online
                   </span>
                 </h4>
                 <p className="text-xs text-muted-foreground max-w-lg leading-relaxed">
-                  Easy Padhai पर क्लास 9-12 के सभी विषयों के 500+ ऑडियो लेक्चर्स, शॉर्ट नोट्स और इंटरैक्टिव क्विज़ मुफ़्त में उपलब्ध हैं।
+                  Easy Padhai पर Class 9–12 के लाइव ऑडियो लेक्चर्स, शॉर्ट नोट्स और प्रैक्टिस क्विज़ साइन-इन करके ऑनलाइन फ्री सुनें और प्रैक्टिस करें।
                 </p>
               </div>
               <Button asChild size="default" className="rounded-full font-bold text-xs sm:text-sm px-6 shadow-md shadow-primary/25 shrink-0 h-10">
@@ -2474,7 +2525,7 @@ function LessonPanel({
               <div className="flex items-center justify-between text-xs sm:text-sm">
                 <span className="text-muted-foreground">Online Learning:</span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full text-xs">
-                  100% Free Always
+                  Free Online
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs sm:text-sm pt-1 border-t border-border/50">

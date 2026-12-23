@@ -48,13 +48,13 @@ export const Route = createFileRoute("/learn/")({
       {
         name: "description",
         content:
-          "Browse Class 9 to 12 Science, Maths, Physics, Chemistry, Biology & Social Science chapters: audio lectures, video explanations, revision summaries and tests.",
+          "Browse live Class 9–12 chapters (plus Class 5 EVS Foundation preview) with audio lectures, revision notes, and instant tests.",
       },
-      { property: "og:title", content: "Browse Curriculum — Easy Padhai" },
+      { property: "og:title", content: "Browse Curriculum — Easy Padhai Class 9–12" },
       {
         property: "og:description",
         content:
-          "Audio-first curriculum browser: Subject ➔ Chapter ➔ Lesson. Audio, video, notes and instant objective tests.",
+          "Audio-first curriculum browser: Subject, Chapter, and Lesson in simple Hinglish.",
       },
     ],
   }),
@@ -360,7 +360,7 @@ export default function LearnIndex() {
               Review saved bookmarks, key concepts & your mistake box
             </p>
             <p className="text-xs text-muted-foreground">
-              Scientifically proven to lock 80%+ concepts in long-term memory with 1-minute daily recall.
+              Short daily recall of your saved bookmarks, key concepts, and quiz mistakes.
             </p>
           </div>
         </div>
@@ -389,7 +389,7 @@ export default function LearnIndex() {
                 🚀 {classLabel(activeClass)} Audio Library is Launching Soon!
               </h2>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Story-driven audio lectures, formula cheat-sheets, NCERT solutions and instant chapter quizzes for <strong className="text-foreground">{classLabel(activeClass)}</strong> are being prepared under the expert guidance of <strong>Ritesh Sir</strong> (21+ years of teaching experience).
+                Audio lectures, revision summaries, and chapter quizzes for <strong className="text-foreground">{classLabel(activeClass)}</strong> are being prepared under the guidance of <strong>Ritesh Sir</strong> (IIT Bombay, 2004 · 22 years of teaching experience).
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">

@@ -10,7 +10,6 @@ import {
   FileText,
   PlayCircle,
   Sparkles,
-  Trophy,
   CheckCircle2,
   Check,
   Play,
@@ -19,13 +18,12 @@ import {
   ShieldCheck,
   Zap,
   Atom,
-  FlaskConical,
-  Dna,
-  Layers,
   Calculator,
   Globe,
   Coins,
-  Gift,
+  Youtube,
+  Loader2,
+  Download,
 } from "lucide-react";
 import { getCatalog } from "@/lib/content.functions";
 import { Button } from "@/components/ui/button";
@@ -33,9 +31,16 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveClass } from "@/hooks/use-active-class";
-import { CLASS_RANGE_LABEL, DEFAULT_CLASS_LEVEL, getAllActiveClasses, classOrdinalLabel, classLabel } from "@/lib/classes";
+import {
+  DEFAULT_CLASS_LEVEL,
+  getAllActiveClasses,
+  classLabel,
+  isFoundationClass,
+} from "@/lib/classes";
+import { detectSubjectCategory } from "@/lib/subject-category";
+import { SITE_CONTACT } from "@/components/site-footer";
+import { RouteLoadingSkeleton } from "@/components/route-loading-skeleton";
 import { cn } from "@/lib/utils";
-import { resolveMediaUrl } from "@/lib/storage";
 
 const catalogQuery = queryOptions({
   queryKey: ["catalog"],
@@ -44,18 +49,20 @@ const catalogQuery = queryOptions({
 
 export const Route = createFileRoute("/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
+  pendingComponent: RouteLoadingSkeleton,
   head: () => ({
     meta: [
-      { title: "Easy Padhai — Class 9–12 Science & Maths, learned in 4 easy steps" },
+      { title: "Easy Padhai — Class 9–12 audio-first learning in simple Hinglish" },
       {
         name: "description",
         content:
-          "Audio-first Class 9 to 12 Science and Maths learning by Ritesh Sir (21+ yrs exp, Ex-Resonance Kota). Listen, watch, revise and test with instant feedback and daily streaks.",
+          "Listen, watch, revise and practice for Class 9–12 in simple Hinglish. Guided by Ritesh Sir (IIT Bombay, 2004 · 22 yrs teaching experience). Free online learning.",
       },
-      { property: "og:title", content: "Easy Padhai — Class 9–12 Science & Maths, learned in 4 easy steps" },
+      { property: "og:title", content: "Easy Padhai — Class 9–12 audio-first learning" },
       {
         property: "og:description",
-        content: "Learn Class 9–12 Science and Maths with your ears — on your commute, while walking, or before bed. Audio lectures, summaries, and instant tests.",
+        content:
+          "Learn Class 9–12 chapters in simple Hinglish: audio lectures, videos, short summaries, and instant tests. Free online.",
       },
     ],
   }),
@@ -63,246 +70,25 @@ export const Route = createFileRoute("/")({
 });
 
 const steps = [
-  { icon: Headphones, title: "Listen", body: "Crisp audio lectures for commute, walk, or bedtime revision." },
-  { icon: PlayCircle, title: "Watch", body: "Visual video explanations to make complex equations intuitive." },
-  { icon: BookOpen, title: "Revise", body: "One-screen summary bullet notes for rapid pre-exam recall." },
-  { icon: FileText, title: "Practice", body: "Chapter & lecture-wise quick tests with instant solutions." },
+  { icon: Headphones, title: "Listen", body: "Audio lectures for your commute, walk, or bedtime revision." },
+  { icon: PlayCircle, title: "Watch", body: "Video explanations where available to visualise key ideas." },
+  { icon: BookOpen, title: "Revise", body: "Short summary notes for quick pre-exam recall." },
+  { icon: FileText, title: "Practice", body: "Chapter and lecture tests with instant solutions." },
 ];
 
-const CHAPTER_MARKETING: Record<
-  string,
-  { subjectCategory: "Physics" | "Chemistry" | "Biology" | "Mathematics"; hook: string; outcome: string }
-> = {
-  // Physics Chapters
-  "exploration-entering-the-world-of-secondary-science": {
-    subjectCategory: "Physics",
-    hook: "Science isn't memorizing — it's a method.",
-    outcome: "Learn how scientists build models, test predictions, and reason with approximations.",
-  },
-  "describing-motion-around-us": {
-    subjectCategory: "Physics",
-    hook: "Speed, velocity, acceleration — not the same thing.",
-    outcome: "Learn to describe motion precisely using scalars, vectors, and real Indian scientific history.",
-  },
-  "how-forces-affect-motion": {
-    subjectCategory: "Physics",
-    hook: "Nothing moves without a reason.",
-    outcome: "Understand force, inertia, and Newton's first law through tug-of-war and everyday examples.",
-  },
-  "work-energy-and-simple-machines": {
-    subjectCategory: "Physics",
-    hook: "Force alone isn't enough — work requires movement.",
-    outcome: "Master work, kinetic & potential energy, and mechanical advantage of simple machines.",
-  },
-  "sound-waves-characteristics-and-applications": {
-    subjectCategory: "Physics",
-    hook: "Vibrations that travel through matter.",
-    outcome: "Understand frequency, amplitude, wavelength, speed of sound, and ultrasound applications.",
-  },
-
-  // Chemistry Chapters
-  "exploring-mixtures-and-their-separation": {
-    subjectCategory: "Chemistry",
-    hook: "Not all mixtures are created equal.",
-    outcome: "Master solutions, solubility, and separation techniques like crystallization with real-world context.",
-  },
-  "journey-inside-the-atom-ncert": {
-    subjectCategory: "Chemistry",
-    hook: "What is matter made of at the deepest level?",
-    outcome: "Understand Thomson, Rutherford, and Bohr models, subatomic particles, and valency.",
-  },
-  "atomic-foundations-of-matter-notes": {
-    subjectCategory: "Chemistry",
-    hook: "From Dalton's postulate to modern molecular formulas.",
-    outcome: "Master laws of chemical combination, mole concept, and atomic mass calculations.",
-  },
-
-  // Biology Chapters
-  "cell-the-building-block-of-life": {
-    subjectCategory: "Biology",
-    hook: "Every living thing starts with one cell.",
-    outcome: "Understand cell structure, the fluid-mosaic membrane, and how osmosis and diffusion actually work.",
-  },
-  "tissues-in-action": {
-    subjectCategory: "Biology",
-    hook: "Cells team up to get specialized jobs done.",
-    outcome: "Compare plant and animal tissues, from xylem and phloem to blood and bone.",
-  },
-  "reproduction-how-life-continues": {
-    subjectCategory: "Biology",
-    hook: "How biological blueprints pass from generation to generation.",
-    outcome: "Compare asexual and sexual reproduction modes, human reproductive systems, and lifecycle continuity.",
-  },
-  "patterns-life-diversity-and-classification": {
-    subjectCategory: "Biology",
-    hook: "Millions of species, one unified classification tree.",
-    outcome: "Understand hierarchy of classification, 5-kingdom model, and plant/animal kingdoms.",
-  },
-  "earth-system-energy-matter-life": {
-    subjectCategory: "Biology",
-    hook: "Interconnected cycles that keep Earth alive.",
-    outcome: "Master biogeochemical cycles, solar energy flow, and ecological balance across Earth's spheres.",
-  },
-
-  // Mathematics Chapters
-  "the-world-of-numbers": {
-    subjectCategory: "Mathematics",
-    hook: "Numbers are the foundation of all science.",
-    outcome: "Explore real numbers, irrational representations, and decimal expansions intuitively.",
-  },
-  "introduction-to-linear-polynomials": {
-    subjectCategory: "Mathematics",
-    hook: "Equations that shape the physical world.",
-    outcome: "Master terms, coefficients, zeros of polynomials, and remainder theorem.",
-  },
-  "orienting-yourself-the-use-of-coordinates": {
-    subjectCategory: "Mathematics",
-    hook: "Bridge algebra and visual geometry.",
-    outcome: "Locate points in 2D Cartesian planes and solve real spatial distance problems.",
-  },
-  "exploring-algebraic-identities": {
-    subjectCategory: "Mathematics",
-    hook: "Universal shortcuts for complex calculations.",
-    outcome: "Visualize algebraic identities geometrically and factorize polynomials with speed.",
-  },
-  "measuring-space-perimeter-and-area": {
-    subjectCategory: "Mathematics",
-    hook: "From ancient Pi to modern geometry.",
-    outcome: "Calculate arc lengths, sector areas, and polygon boundaries with practical formulas.",
-  },
-  "the-mathematics-of-maybe-introduction-to-probability": {
-    subjectCategory: "Mathematics",
-    hook: "Quantifying chance and decision making.",
-    outcome: "Understand sample spaces, experimental vs theoretical probability, and real odds.",
-  },
-  "predicting-what-comes-next-exploring-sequences-and-progressi": {
-    subjectCategory: "Mathematics",
-    hook: "Discover the hidden patterns in nature.",
-    outcome: "Identify arithmetic and geometric progressions and predict future terms effortlessly.",
-  },
-  "im-up-and-down-and-round-and-round": {
-    subjectCategory: "Mathematics",
-    hook: "Symmetry, curves, and circular motion.",
-    outcome: "Understand angles, rotational symmetry, and geometric relationships in circles.",
-  },
-};
-
-/** Smart dynamic sub-discipline detector for new chapters */
-function detectSubjectCategory(
-  slug: string,
-  title: string,
-  parentSubjectName: string,
-  description?: string | null,
-): "Physics" | "Chemistry" | "Biology" | "Mathematics" | "Social Science" {
-  const slugKey = slug.toLowerCase().trim();
-  if (CHAPTER_MARKETING[slugKey]) {
-    return CHAPTER_MARKETING[slugKey].subjectCategory;
-  }
-
-  const pName = parentSubjectName.toLowerCase();
-  if (
-    pName.includes("social") ||
-    pName.includes("history") ||
-    pName.includes("geography") ||
-    pName.includes("civics") ||
-    pName.includes("economics") ||
-    pName.includes("pol") ||
-    pName.includes("sst")
-  ) {
-    return "Social Science";
-  }
-
-  if (pName.includes("math")) {
-    return "Mathematics";
-  }
-
-  const text = `${slug} ${title} ${description ?? ""}`.toLowerCase();
-
-  // Social Science keywords
-  if (
-    text.includes("history") ||
-    text.includes("geography") ||
-    text.includes("civics") ||
-    text.includes("economics") ||
-    text.includes("revolution") ||
-    text.includes("democracy") ||
-    text.includes("constitution") ||
-    text.includes("drainage") ||
-    text.includes("climate") ||
-    text.includes("population") ||
-    text.includes("poverty") ||
-    text.includes("food security") ||
-    text.includes("electoral") ||
-    text.includes("monarchy") ||
-    text.includes("nazism") ||
-    text.includes("pastoralists") ||
-    text.includes("forest society") ||
-    text.includes("socialism")
-  ) {
-    return "Social Science";
-  }
-
-  // Chemistry keywords
-  if (
-    text.includes("atom") ||
-    text.includes("matter") ||
-    text.includes("mixture") ||
-    text.includes("chemical") ||
-    text.includes("reaction") ||
-    text.includes("solution") ||
-    text.includes("compound") ||
-    text.includes("element") ||
-    text.includes("molecule") ||
-    text.includes("separation") ||
-    text.includes("acid") ||
-    text.includes("base") ||
-    text.includes("salt") ||
-    text.includes("electron") ||
-    text.includes("proton") ||
-    text.includes("neutron")
-  ) {
-    return "Chemistry";
-  }
-
-  // Biology keywords
-  if (
-    text.includes("cell") ||
-    text.includes("tissue") ||
-    text.includes("life") ||
-    text.includes("living") ||
-    text.includes("organism") ||
-    text.includes("diversity") ||
-    text.includes("classification") ||
-    text.includes("reproduction") ||
-    text.includes("plant") ||
-    text.includes("animal") ||
-    text.includes("earth as a system") ||
-    text.includes("ecosystem") ||
-    text.includes("heredity") ||
-    text.includes("health") ||
-    text.includes("disease")
-  ) {
-    return "Biology";
-  }
-
-  // Physics keywords / default for Science
-  return "Physics";
+function getSubjectIcon(name: string) {
+  const n = name.toLowerCase();
+  if (n.includes("math")) return Calculator;
+  if (n.includes("social") || n.includes("history") || n.includes("geography")) return Globe;
+  if (n.includes("english") || n.includes("hindi")) return BookOpen;
+  return Atom;
 }
-
-type FilterCategory =
-  | "All"
-  | "Science"
-  | "Physics"
-  | "Chemistry"
-  | "Biology"
-  | "Mathematics"
-  | "Social Science";
 
 function Home() {
   const { data: subjects } = useSuspenseQuery(catalogQuery);
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { activeClass, switchClass, allClasses, classLabel } = useActiveClass();
+  const { activeClass, switchClass, allClasses } = useActiveClass();
 
   // Redirect logged-in users directly to /learn
   useEffect(() => {
@@ -312,207 +98,234 @@ function Home() {
   }, [user, navigate]);
 
   const availableClasses = useMemo(() => {
-    const dbClasses = subjects.map((s) => s.class_level).filter(Boolean);
-    return getAllActiveClasses([...dbClasses, ...allClasses]);
+    const dbClasses = subjects
+      .filter((s) => s.chapters.length > 0)
+      .map((s) => s.class_level)
+      .filter(Boolean);
+    return getAllActiveClasses([...dbClasses, ...allClasses]).filter((cls) =>
+      subjects.some((s) => s.class_level === cls && s.chapters.length > 0),
+    );
   }, [subjects, allClasses]);
 
-  const [selectedClass, setSelectedClass] = useState<number>(() => activeClass || DEFAULT_CLASS_LEVEL);
+  const coreClasses = useMemo(
+    () => availableClasses.filter((cls) => !isFoundationClass(cls)),
+    [availableClasses],
+  );
+  const foundationClasses = useMemo(
+    () => availableClasses.filter((cls) => isFoundationClass(cls)),
+    [availableClasses],
+  );
 
-  // Sync if activeClass changes
+  const [selectedClass, setSelectedClass] = useState<number>(() =>
+    availableClasses.includes(activeClass) ? activeClass : DEFAULT_CLASS_LEVEL,
+  );
+
   useEffect(() => {
-    if (activeClass && activeClass !== selectedClass) {
+    if (activeClass && activeClass !== selectedClass && availableClasses.includes(activeClass)) {
       setSelectedClass(activeClass);
     }
-  }, [activeClass]);
+  }, [activeClass, availableClasses, selectedClass]);
 
   const handleSelectClass = (cls: number) => {
     setSelectedClass(cls);
     void switchClass(cls);
   };
 
-  const classSubjects = useMemo(() => {
-    return subjects.filter((s) => s.class_level === selectedClass);
-  }, [subjects, selectedClass]);
+  const classSubjects = useMemo(
+    () => subjects.filter((s) => s.class_level === selectedClass),
+    [subjects, selectedClass],
+  );
 
-  // Flatten chapters for the currently selected class
+  const liveClassSubjects = useMemo(
+    () => classSubjects.filter((s) => s.chapters.length > 0),
+    [classSubjects],
+  );
+
+  const emptyClassSubjects = useMemo(
+    () => classSubjects.filter((s) => s.chapters.length === 0),
+    [classSubjects],
+  );
+
+  // Flatten live chapters for the currently selected class
   const classChapters = useMemo(() => {
-    return classSubjects.flatMap((sub) => {
-      return sub.chapters.map((chap) => {
-        const slugKey = chap.slug.toLowerCase().trim();
-        const detectedCat = detectSubjectCategory(chap.slug, chap.title, sub.name, chap.description);
-        const meta = CHAPTER_MARKETING[slugKey] ?? {
-          subjectCategory: detectedCat,
-          hook: "Concept clarity without rote memorization.",
-          outcome: "Master core principles with real-life intuition and instant MCQ testing.",
-        };
+    return liveClassSubjects.flatMap((sub) =>
+      sub.chapters.map((chap) => {
+        const audioCount = chap.lessons.filter((l) => l.hasAudio).length;
         return {
           ...chap,
+          audioCount,
           parentSubjectName: sub.name,
-          subjectCategory: meta.subjectCategory || detectedCat,
-          hook: meta.hook,
-          outcome: meta.outcome,
+          subjectCategory: detectSubjectCategory(chap.slug, chap.title, sub.name),
         };
-      });
-    });
-  }, [classSubjects]);
+      }),
+    );
+  }, [liveClassSubjects]);
 
-  // Overall catalog chapters (for stats/count)
-  const allChapters = useMemo(() => {
-    return subjects.flatMap((s) => s.chapters);
+  // Real totals from live DB
+  const liveStats = useMemo(() => {
+    const coreSubs = subjects.filter((s) => !isFoundationClass(s.class_level));
+    const coreChapters = coreSubs.flatMap((s) => s.chapters);
+    const totalAudio = coreChapters.reduce(
+      (sum, c) => sum + c.lessons.filter((l) => l.hasAudio).length,
+      0,
+    );
+    return {
+      chapters: coreChapters.length,
+      audios: totalAudio,
+    };
   }, [subjects]);
 
   const spotlightChapters = useMemo(() => {
-    if (classChapters.length === 0) return [];
-    const sample = classChapters.slice(0, 3);
-    const icons = [Atom, Calculator, Globe];
-    const badges = [
-      "🧠 High-Yield",
-      "📐 Core Foundation",
-      "🌍 Crucial Concept",
-    ];
-
-    return sample.map((chap, idx) => ({
-      ...chap,
-      badge: badges[idx % badges.length],
-      icon: icons[idx % icons.length],
-    }));
+    // Prefer chapters that actually have audio lectures
+    const withAudio = classChapters.filter((c) => c.audioCount > 0);
+    const pool = withAudio.length > 0 ? withAudio : classChapters;
+    return pool.slice(0, 3);
   }, [classChapters]);
 
   return (
-    <div className="space-y-16 sm:space-y-24 pb-20">
+    <div className="space-y-14 sm:space-y-20 pb-16">
       {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden pt-8 pb-12 md:py-20 border-b border-border/40 bg-card/30">
-        {/* Background Visual Graphic with Responsive Screen Adjustment */}
-        <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
-          <img
-            src="/hero-audio-illustration.jpg"
-            alt="Students learning on commute, walking, and bedtime"
-            className="w-full h-full object-cover object-center opacity-15 dark:opacity-10 scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/90 to-background" />
-        </div>
-
+      <section className="relative overflow-hidden pt-8 pb-12 md:py-16 border-b border-border/40 bg-card/30">
         <div className="mx-auto grid w-full max-w-6xl gap-8 md:gap-10 px-4 md:grid-cols-12 md:items-center min-w-0">
           <div className="space-y-5 sm:space-y-6 md:col-span-7 min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-primary shadow-sm max-w-full truncate">
-              <Sparkles className="size-3.5 shrink-0" /> Class 5 to 12 · 100% Free Concept Learning
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-primary shadow-sm max-w-full">
+              <Sparkles className="size-3.5 shrink-0" />
+              <span>Class 9–12 · Audio-First in Simple Hinglish</span>
             </span>
 
             <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold leading-[1.12] text-foreground tracking-tight break-words">
-              Learn Class 5–12 Science &amp; Maths{" "}
+              Learn Class 9–12 chapters{" "}
               <span className="text-primary underline decoration-primary/30 decoration-wavy underline-offset-8">
                 with your ears &amp; eyes.
               </span>
             </h1>
 
-            {/* Mobile-First Instant Visual Card (Shown right below heading on mobile) */}
-            <div className="md:hidden relative overflow-hidden rounded-2xl border-2 border-primary/30 shadow-md bg-card my-2 w-full min-w-0">
-              <img
-                src="/hero-audio-illustration.jpg"
-                alt="Students learning on commute, walking, bedtime"
-                className="w-full h-44 sm:h-56 object-cover object-center"
-              />
+            {/* Single Hero Visual on mobile */}
+            <div className="md:hidden relative overflow-hidden rounded-2xl border-2 border-primary/30 shadow-md bg-card w-full min-w-0">
+              <picture>
+                <source srcSet="/hero-audio-illustration.webp" type="image/webp" />
+                <img
+                  src="/hero-audio-illustration.jpg"
+                  alt="Students listening to audio lessons while commuting, walking, and before bed"
+                  width={960}
+                  height={720}
+                  loading="eager"
+                  fetchPriority="high"
+                  className="w-full aspect-[4/3] object-cover object-center"
+                />
+              </picture>
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-3 text-white">
                 <p className="text-xs font-bold flex items-center gap-1.5 text-amber-300">
                   <Headphones className="size-3.5" /> Listen anywhere, anytime
                 </p>
-                <p className="text-[10px] text-slate-200 mt-0.5">
-                  Commute · Walking · Bedtime · Daily 15-min audio sessions
+                <p className="text-[11px] text-slate-200 mt-0.5">
+                  Commute · Walking · Bedtime · {liveStats.audios} live audio lectures
                 </p>
               </div>
             </div>
 
             <p className="max-w-xl text-sm sm:text-lg text-muted-foreground leading-relaxed">
-              Master complex Science and Maths concepts without screen fatigue. 
-              Story-driven audio lectures guided by Ritesh Sir — 21+ years of teaching experience, Ex-Resonance Kota. 
-              Complete with one-screen summaries and instant-feedback tests in one daily loop.
+              Listen, Watch, Revise, and Practice in simple Hinglish — with less screen fatigue. Guided by Ritesh Sir (IIT Bombay, 2004 · 22 years teaching experience).
             </p>
 
-            {/* CTAs */}
+            {/* Primary CTAs */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1 w-full">
-              <Button asChild size="lg" className="rounded-full shadow-glow font-bold text-sm sm:text-base px-6 sm:px-8 h-12 w-full sm:w-auto text-center justify-center">
+              <Button
+                asChild
+                size="lg"
+                className="rounded-full shadow-glow font-bold text-sm sm:text-base px-6 sm:px-8 h-12 w-full sm:w-auto text-center justify-center"
+              >
                 <Link to="/learn" search={{}}>
-                  Start learning completely free
+                  Explore Class 9–12 Chapters
                   <ArrowRight className="size-4 ml-1.5 shrink-0" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="rounded-full font-semibold h-12 w-full sm:w-auto px-5 sm:px-8 text-center justify-center">
-                <Link to="/about">About Ritesh Sir (21+ yrs exp) →</Link>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="rounded-full font-semibold h-12 w-full sm:w-auto px-5 sm:px-7 text-center justify-center"
+              >
+                <Link to="/about">About Ritesh Sir</Link>
               </Button>
             </div>
 
-            {/* Trust and Pricing Strip */}
-            <div className="flex flex-wrap items-center gap-2 pt-1 w-full min-w-0">
-              <Link
-                to="/about"
-                className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-primary hover:bg-primary/20 transition-all shadow-xs max-w-full"
-              >
-                <GraduationCap className="size-3.5 shrink-0" />
-                <span className="truncate">Guided by 21+ Yrs Kota Faculty · Story →</span>
-              </Link>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-sm max-w-full">
-                <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span>🎉 100% Free for All Students</span>
-              </div>
-            </div>
-
-            {/* Confidence Metrics */}
-            <div className="flex flex-wrap items-center gap-3 sm:gap-6 pt-1 text-xs sm:text-sm font-medium text-muted-foreground w-full">
+            {/* Verified quick facts */}
+            <div className="flex flex-wrap items-center gap-3 sm:gap-5 pt-1 text-xs sm:text-sm font-medium text-muted-foreground w-full">
               <span className="flex items-center gap-1.5">
-                <Flame className="size-4 text-orange-500 shrink-0" /> Daily streaks
+                <BookOpen className="size-4 text-primary shrink-0" />
+                {liveStats.chapters} live chapters (Class 9–12)
               </span>
               <span className="flex items-center gap-1.5">
-                <Trophy className="size-4 text-amber-500 shrink-0" /> XP &amp; badges
+                <Headphones className="size-4 text-primary shrink-0" />
+                {liveStats.audios} audio lectures
               </span>
               <span className="flex items-center gap-1.5">
-                <BookOpen className="size-4 text-primary shrink-0" /> Class 5 to 12 Curriculum
+                <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                Free online learning
               </span>
             </div>
 
-            {/* 4 Steps Grid on Mobile - Auto-adjusting cards with readable multi-line text */}
-            <div className="grid grid-cols-2 gap-2 pt-2 md:hidden w-full min-w-0">
+            {/* 4 Steps Grid on Mobile — full wrapped text, no truncation */}
+            <div className="grid grid-cols-1 xs:grid-cols-2 gap-2.5 pt-2 md:hidden w-full min-w-0">
               {steps.map((step) => (
-                <Card key={step.title} className="rounded-2xl border-border/70 p-2.5 bg-card/90 shadow-sm flex items-start gap-2 min-w-0 overflow-hidden">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary mt-0.5">
-                    <step.icon className="size-3.5" />
+                <Card
+                  key={step.title}
+                  className="rounded-2xl border-border/70 p-3 bg-card/90 shadow-sm flex items-start gap-2.5 min-w-0"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary mt-0.5">
+                    <step.icon className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-bold leading-tight">{step.title}</h4>
-                    <p className="text-[10px] text-muted-foreground leading-snug line-clamp-2 mt-0.5">{step.body}</p>
+                    <h2 className="text-xs font-bold leading-snug text-foreground">{step.title}</h2>
+                    <p className="text-[11px] text-muted-foreground leading-snug mt-0.5 break-words">
+                      {step.body}
+                    </p>
                   </div>
                 </Card>
               ))}
             </div>
           </div>
 
-          {/* Desktop Right Column: Hero Visual Card + 4 Steps */}
+          {/* Desktop Right Column: Hero Visual Card + 4 Steps (full wrapped text) */}
           <div className="hidden md:flex md:col-span-5 flex-col gap-4">
             <div className="relative overflow-hidden rounded-3xl border-2 border-primary/30 shadow-2xl bg-card">
-              <img
-                src="/hero-audio-illustration.jpg"
-                alt="Learn anytime, anywhere on phone - commute, walking, bedtime, lunch"
-                className="w-full h-auto object-cover"
-              />
+              <picture>
+                <source srcSet="/hero-audio-illustration.webp" type="image/webp" />
+                <img
+                  src="/hero-audio-illustration.jpg"
+                  alt="Students listening to audio lessons while commuting, walking, and before bed"
+                  width={960}
+                  height={720}
+                  loading="eager"
+                  fetchPriority="high"
+                  className="w-full aspect-[4/3] object-cover"
+                />
+              </picture>
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 sm:p-5 text-white">
                 <p className="text-xs sm:text-sm font-bold flex items-center gap-1.5 text-amber-300">
                   <Headphones className="size-4" /> Listen anytime, anywhere
                 </p>
                 <p className="text-[11px] sm:text-xs text-slate-200 mt-0.5">
-                  Commute · Walking · Bedtime · Daily 15-min audio sessions
+                  Commute · Walking · Bedtime · {liveStats.audios} live audio lectures
                 </p>
               </div>
             </div>
 
-            {/* Quick 4 Steps on Desktop */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {steps.map((step) => (
-                <Card key={step.title} className="rounded-2xl border-border/70 p-3 bg-card/90 shadow-sm flex items-center gap-2.5">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+                <Card
+                  key={step.title}
+                  className="rounded-2xl border-border/70 p-3 bg-card/90 shadow-sm flex items-start gap-2.5 min-w-0"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary mt-0.5">
                     <step.icon className="size-4" />
                   </span>
-                  <div className="min-w-0">
-                    <h4 className="text-xs font-bold truncate">{step.title}</h4>
-                    <p className="text-[10px] text-muted-foreground truncate">{step.body}</p>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-xs font-bold leading-snug text-foreground">{step.title}</h2>
+                    <p className="text-[11px] text-muted-foreground leading-snug mt-0.5 break-words">
+                      {step.body}
+                    </p>
                   </div>
                 </Card>
               ))}
@@ -521,115 +334,66 @@ function Home() {
         </div>
       </section>
 
-      {/* 2. FOUNDER CREDIBILITY STRIP (Academic Authority) */}
-      {/* 2. FOUNDER CREDIBILITY STRIP (Academic Authority) */}
+      {/* 2. FOUNDER CREDIBILITY STRIP (Verified Profile) */}
       <section className="mx-auto w-full max-w-6xl px-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-5 p-4 sm:p-6 rounded-3xl border border-border/80 bg-card/90 shadow-xs w-full min-w-0 overflow-hidden">
-          <div className="flex items-center gap-3 sm:gap-4 min-w-0 w-full sm:w-auto">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-5 p-4 sm:p-6 rounded-3xl border border-border/80 bg-card/90 shadow-xs w-full min-w-0">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 w-full sm:w-auto">
             <div className="relative shrink-0">
-              <div className="size-14 sm:size-20 rounded-full border-2 border-primary/50 p-0.5 bg-gradient-to-br from-primary to-amber-500 overflow-hidden shadow-md">
-                <img
-                  src="/ritesh-sir.jpg"
-                  alt="Ritesh Sir - Physics Educator & Founder"
-                  className="size-full object-cover object-top rounded-full"
-                />
+              <div className="size-16 sm:size-20 rounded-full border-2 border-primary/50 p-0.5 bg-gradient-to-br from-primary to-amber-500 overflow-hidden shadow-md">
+                <picture>
+                  <source srcSet="/ritesh-sir.webp" type="image/webp" />
+                  <img
+                    src="/ritesh-sir.jpg"
+                    alt="Ritesh Sir — Physics Faculty and Founder of Easy Padhai"
+                    width={80}
+                    height={80}
+                    className="size-full object-cover object-top rounded-full bg-secondary"
+                  />
+                </picture>
               </div>
               <span
                 className="absolute -bottom-1 -right-1 grid size-5 sm:size-6 place-items-center rounded-full bg-emerald-600 text-white shadow-sm ring-2 ring-card"
-                title="Verified Master Educator"
+                title="Verified Educator Profile"
               >
                 <ShieldCheck className="size-3 sm:size-3.5" />
               </span>
             </div>
 
-            <div className="space-y-0.5 min-w-0 flex-1">
+            <div className="space-y-1 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-primary">
                   Academic Director
                 </span>
-                <Badge variant="secondary" className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0">
-                  21+ Yrs Kota Faculty
+                <Badge variant="secondary" className="text-[10px] font-bold px-2 py-0">
+                  IIT Bombay, 2004
                 </Badge>
               </div>
-              <h3 className="font-display text-base sm:text-xl font-extrabold text-foreground truncate">
+              <h2 className="font-display text-base sm:text-xl font-extrabold text-foreground">
                 Guided by Ritesh Sir
-              </h3>
-              <p className="text-[11px] sm:text-xs text-muted-foreground line-clamp-2 leading-snug">
-                Physics Educator · Ex-Resonance Kota · Mentor to 10,000+ CBSE, NEET &amp; JEE Students
+              </h2>
+              <p className="text-xs text-muted-foreground leading-snug">
+                22 yrs teaching · 20,000+ students (200+ IITs, 1,000+ NITs) · Physics Faculty, Durrani Academy, Bhopal
               </p>
-            </div>
-          </div>
-
-          <Button asChild variant="outline" size="sm" className="rounded-full shrink-0 font-bold border-primary/40 text-primary hover:bg-primary/10 w-full sm:w-auto h-auto py-2.5 px-4 text-xs sm:text-sm text-center">
-            <Link to="/about">
-              Read Founder's Story &amp; Vision →
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-      {/* 2.5. DAILY CREDITS & COMPLETELY FREE PROMISE */}
-      <section className="mx-auto w-full max-w-6xl px-4">
-        <div className="rounded-3xl border-2 border-emerald-500/40 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-teal-500/10 p-4 sm:p-8 shadow-sm w-full min-w-0 overflow-hidden">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-6 min-w-0">
-            <div className="space-y-2 text-center md:text-left min-w-0">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300 max-w-full">
-                <Gift className="size-3.5 shrink-0" /> 100% Completely Free for Now
-              </div>
-              <h3 className="font-display text-lg sm:text-2xl font-bold text-foreground break-words">
-                All Chapters, Audio Lectures &amp; Quizzes are Completely Free!
-              </h3>
-              <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
-                Easy Padhai is open and completely free for all students. Listen to concept-clearing audio lectures, maintain your daily study streak, and earn XP and badges without paying anything.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 w-full md:flex md:w-auto shrink-0 min-w-0">
-              <div className="flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl bg-card border border-emerald-500/30 shadow-sm text-center min-w-0">
-                <Sparkles className="size-4 sm:size-5 text-primary mb-1 shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-foreground leading-tight">100% Free</span>
-                <span className="text-[9px] sm:text-[10px] text-muted-foreground">For Now</span>
-              </div>
-              <div className="flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl bg-card border border-emerald-500/30 shadow-sm text-center min-w-0">
-                <Flame className="size-4 sm:size-5 text-orange-500 mb-1 shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-foreground leading-tight">Streaks</span>
-                <span className="text-[9px] sm:text-[10px] text-muted-foreground">Keep Daily</span>
-              </div>
-              <div className="flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl bg-card border border-emerald-500/30 shadow-sm text-center min-w-0">
-                <Coins className="size-4 sm:size-5 text-amber-500 mb-1 shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-foreground leading-tight">Earn XP</span>
-                <span className="text-[9px] sm:text-[10px] text-muted-foreground">Top Rank</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Invite Friends Action Bar */}
-          <div className="mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-emerald-500/25 flex flex-col sm:flex-row items-center justify-between gap-3 min-w-0">
-            <div className="flex items-center gap-2 text-xs font-semibold text-foreground text-center sm:text-left min-w-0">
-              <span className="grid size-6 place-items-center rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 shrink-0">
-                🎁
-              </span>
-              <span className="leading-snug">
-                Invite friends: <strong>Both get +50 Bonus Credits</strong> upon joining!
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 w-full sm:w-auto shrink-0">
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(
-                  "Hey! I am learning Class 9-12 Science with Ritesh Sir (21+ yrs Kota faculty) on Easy Padhai — audio lectures, notes & instant tests. Join with my link and we both get 50 bonus credits: https://ep.studytube.co.in/auth"
-                )}`}
+                href={SITE_CONTACT.youtubeUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 text-xs font-bold shadow-sm inline-flex items-center gap-1.5 transition-colors"
+                className="inline-flex items-center gap-1 text-xs font-bold text-red-600 dark:text-red-400 hover:underline pt-0.5"
               >
-                <span>📲 Share on WhatsApp</span>
+                <Youtube className="size-3.5 shrink-0" />
+                <span>Physics by Ritesh (27,000+ subscribers)</span>
               </a>
-              <Button asChild size="sm" variant="outline" className="rounded-full text-xs font-semibold h-7 border-emerald-500/40">
-                <Link to="/wallet">Open Rewards</Link>
-              </Button>
             </div>
           </div>
+
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="rounded-full shrink-0 font-bold border-primary/40 text-primary hover:bg-primary/10 w-full sm:w-auto h-auto py-2.5 px-4 text-xs sm:text-sm text-center"
+          >
+            <Link to="/about">Read Full Profile</Link>
+          </Button>
         </div>
       </section>
 
@@ -637,13 +401,13 @@ function Home() {
       <section className="mx-auto w-full max-w-6xl px-4 space-y-6">
         <div className="text-center space-y-2 max-w-2xl mx-auto">
           <Badge variant="outline" className="text-xs font-bold uppercase tracking-wider text-primary border-primary/40">
-            <Sparkles className="size-3 mr-1" /> See it before you sign up
+            <Sparkles className="size-3 mr-1" /> Preview before you sign up
           </Badge>
           <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-            Real audio, real tests — no sign-up needed to preview.
+            Try a real sample lesson right here
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Experience how easy learning feels when concepts are explained in crisp, audio-first modules.
+            No account needed to listen to the sample audio or browse the live syllabus.
           </p>
         </div>
 
@@ -651,15 +415,15 @@ function Home() {
           {/* Card 1: Sample Audio Lecture Player */}
           <SampleAudioPlayer />
 
-          {/* Card 2: Interactive Test Mockup */}
-          <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0 overflow-hidden">
+          {/* Card 2: Sample MCQ Preview (Phase 1 stays static preview; Phase 2 makes interactive) */}
+          <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0">
             <div className="space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider truncate">
-                  <Zap className="size-3.5 shrink-0" /> Instant Test Feedback
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider">
+                  <Zap className="size-3.5 shrink-0" /> Instant Feedback Quiz
                 </span>
                 <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
-                  +15 XP
+                  Sample MCQ
                 </Badge>
               </div>
 
@@ -667,82 +431,69 @@ function Home() {
                 Q: Which law explains why a passenger falls backward when a vehicle suddenly accelerates forward?
               </p>
 
-              {/* Options */}
               <div className="space-y-1.5 text-xs">
-                <div className="p-2 rounded-xl border border-border/60 bg-secondary/30 text-muted-foreground break-words">
-                  A. Newton's Third Law
+                <div className="p-2 rounded-xl border border-border/60 bg-secondary/30 text-muted-foreground">
+                  A. Newton&apos;s Third Law
                 </div>
                 <div className="p-2 rounded-xl border border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 font-semibold flex items-center justify-between gap-2">
-                  <span className="break-words">B. Newton's First Law (Law of Inertia)</span>
+                  <span>B. Newton&apos;s First Law (Law of Inertia)</span>
                   <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
                 </div>
-                <div className="p-2 rounded-xl border border-border/60 bg-secondary/30 text-muted-foreground break-words">
-                  C. Newton's Second Law (F = ma)
+                <div className="p-2 rounded-xl border border-border/60 bg-secondary/30 text-muted-foreground">
+                  C. Newton&apos;s Second Law (F = ma)
                 </div>
               </div>
 
-              {/* Explanation Box */}
               <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2.5 text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
                 <strong>Solution:</strong> The body has inertia of rest and resists the sudden forward motion of the vehicle.
               </div>
             </div>
 
-            <p className="text-[11px] text-muted-foreground pt-1 border-t border-border/40">
-              ⚡ Every MCQ provides instant explanations to fill conceptual gaps.
+            <p className="text-[11px] text-muted-foreground pt-2 border-t border-border/40">
+              Every chapter test shows step-by-step explanations right after submission.
             </p>
           </Card>
 
-          {/* Card 3: Daily Streaks & Leaderboard Showcase */}
-          <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0 overflow-hidden">
+          {/* Card 3: Free Online & Study Coins Explained (Replaces fake leaderboard preview) */}
+          <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0">
             <div className="space-y-3 min-w-0">
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider truncate">
-                  <Trophy className="size-3.5 shrink-0" /> Gamified Progress
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                  <Coins className="size-3.5 shrink-0" /> Free vs Study Coins
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-extrabold text-orange-500 shrink-0">
-                  <Flame className="size-3.5 fill-orange-500" /> 14 Days
-                </span>
+                <Badge variant="secondary" className="text-[10px] font-bold shrink-0">
+                  No Paywall
+                </Badge>
               </div>
 
-              <div className="rounded-2xl border border-border/70 bg-secondary/30 p-3 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-foreground">Weekly Goal (5/5 Days)</span>
-                  <span className="font-bold text-primary">100%</span>
+              <div className="space-y-2.5 text-xs text-muted-foreground leading-relaxed">
+                <div className="flex items-start gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-2.5">
+                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <p className="text-foreground">
+                    <strong>Online learning is free right now:</strong> all live chapters, audio lectures, videos, summaries, and practice tests require no payment.
+                  </p>
                 </div>
-                <div className="h-2 rounded-full bg-secondary overflow-hidden">
-                  <div className="h-full bg-primary rounded-full w-full" />
+                <div className="flex items-start gap-2 rounded-xl bg-secondary/50 border border-border/60 p-2.5">
+                  <Download className="size-4 text-primary shrink-0 mt-0.5" />
+                  <p>
+                    <strong className="text-foreground">Study Coins</strong> are free reward points earned by studying. They are used only for saving audio lectures offline (10 coins per lecture).
+                  </p>
                 </div>
-              </div>
-
-              {/* Mini Leaderboard preview */}
-              <div className="space-y-1 text-xs">
-                <div className="flex items-center justify-between p-1.5 rounded-lg bg-primary/10 font-semibold text-primary">
-                  <span className="flex items-center gap-2">
-                    <span className="font-bold">🥇 1</span>
-                    <span>Aarav Sharma</span>
-                  </span>
-                  <span>1,840 XP</span>
-                </div>
-                <div className="flex items-center justify-between p-1.5 text-muted-foreground">
-                  <span className="flex items-center gap-2">
-                    <span className="font-bold">🥈 2</span>
-                    <span>Priya Verma</span>
-                  </span>
-                  <span>1,620 XP</span>
-                </div>
-                <div className="flex items-center justify-between p-1.5 text-muted-foreground">
-                  <span className="flex items-center gap-2">
-                    <span className="font-bold">🥉 3</span>
-                    <span>Rohan Gupta</span>
-                  </span>
-                  <span>1,450 XP</span>
+                <div className="flex items-start gap-2 rounded-xl bg-secondary/50 border border-border/60 p-2.5">
+                  <Flame className="size-4 text-orange-500 shrink-0 mt-0.5" />
+                  <p>
+                    If your coin balance reaches zero, online streaming and tests remain free.
+                  </p>
                 </div>
               </div>
             </div>
 
-            <p className="text-[11px] text-muted-foreground pt-1 border-t border-border/40">
-              🔥 Earn XP from every audio, summary, and quiz you complete.
-            </p>
+            <Link
+              to="/wallet"
+              className="text-xs font-bold text-primary hover:underline pt-2 border-t border-border/40 inline-flex items-center gap-1"
+            >
+              See how Study Coins &amp; invites work <ArrowRight className="size-3.5" />
+            </Link>
           </Card>
         </div>
       </section>
@@ -752,18 +503,25 @@ function Home() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-primary">
-              Curated Curriculum Library · {classOrdinalLabel(selectedClass)}
+              Live Curriculum · {classLabel(selectedClass)}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
               Start with a chapter
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Every chapter is broken into 10 to 25 minutes audio lectures, visual notes, and tests.
+              Only classes and subjects with live chapters are shown below.
             </p>
           </div>
           <Button asChild className="rounded-full self-start sm:self-auto text-xs font-bold gap-1.5 shadow-xs">
-            <Link to="/learn" search={{ class: selectedClass }} onClick={() => handleSelectClass(selectedClass)}>
-              Browse all {allChapters.length} chapters <ArrowRight className="size-3.5" />
+            <Link
+              to="/learn"
+              search={{ class: selectedClass }}
+              onClick={() => handleSelectClass(selectedClass)}
+            >
+              Browse all {classChapters.length}{" "}
+              {classChapters.length === 1 ? "chapter" : "chapters"} in{" "}
+              {classLabel(selectedClass)}{" "}
+              <ArrowRight className="size-3.5" />
             </Link>
           </Button>
         </div>
@@ -775,12 +533,14 @@ function Home() {
               <GraduationCap className="size-4.5" />
             </div>
             <div>
-              <p className="text-xs font-bold text-foreground">Select Class to Preview:</p>
-              <p className="text-[11px] text-muted-foreground">Browse subjects and sample lectures for any grade</p>
+              <p className="text-xs font-bold text-foreground">Select Class (9–12):</p>
+              <p className="text-[11px] text-muted-foreground">
+                Live subjects and sample chapters for each grade
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {availableClasses.map((cls) => {
+            {coreClasses.map((cls) => {
               const isSelected = selectedClass === cls;
               return (
                 <button
@@ -790,11 +550,30 @@ function Home() {
                   className={cn(
                     "rounded-full px-3.5 py-1.5 text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer",
                     isSelected
-                      ? "bg-primary text-primary-foreground scale-105 shadow-sm font-extrabold"
+                      ? "bg-primary text-primary-foreground shadow-sm"
                       : "bg-card text-muted-foreground hover:text-foreground hover:bg-muted border border-border/60",
                   )}
                 >
-                  <span>{classOrdinalLabel(cls)}</span>
+                  <span>{classLabel(cls)}</span>
+                  {isSelected && <Check className="size-3 text-primary-foreground shrink-0" />}
+                </button>
+              );
+            })}
+            {foundationClasses.map((cls) => {
+              const isSelected = selectedClass === cls;
+              return (
+                <button
+                  key={cls}
+                  type="button"
+                  onClick={() => handleSelectClass(cls)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer border border-dashed",
+                    isSelected
+                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                      : "bg-card/70 text-muted-foreground hover:text-foreground border-border",
+                  )}
+                >
+                  <span>Foundation: Class {cls} EVS</span>
                   {isSelected && <Check className="size-3 text-primary-foreground shrink-0" />}
                 </button>
               );
@@ -802,17 +581,16 @@ function Home() {
           </div>
         </div>
 
-        {/* Dynamic Subject Overview Cards for Selected Class */}
+        {/* Live Subject Cards for Selected Class */}
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-          {classSubjects.map((sub) => {
-            const isMath = sub.name.toLowerCase().includes("math");
-            const isSst = sub.name.toLowerCase().includes("social") || sub.name.toLowerCase().includes("history");
-            const Icon = isMath ? Calculator : isSst ? Globe : Atom;
-            const colorClass = isMath
-              ? "text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/30"
-              : isSst
-                ? "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/30"
-                : "text-primary bg-primary/10 border-primary/30";
+          {liveClassSubjects.map((sub) => {
+            const Icon = getSubjectIcon(sub.name);
+            const audioTotal = sub.chapters.reduce(
+              (sum, ch) => sum + ch.lessons.filter((l) => l.hasAudio).length,
+              0,
+            );
+            const chapLabel = sub.chapters.length === 1 ? "Chapter" : "Chapters";
+            const audioLabel = audioTotal === 1 ? "Audio" : "Audios";
 
             return (
               <Link
@@ -824,24 +602,24 @@ function Home() {
               >
                 <Card className="rounded-3xl border-border/70 p-5 bg-card hover:border-primary/50 transition-all hover:shadow-md h-full flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className={cn("flex size-10 items-center justify-center rounded-2xl", colorClass)}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex size-10 items-center justify-center rounded-2xl text-primary bg-primary/10 border border-primary/20">
                         <Icon className="size-5" />
                       </div>
                       <Badge variant="secondary" className="rounded-full font-bold text-[11px]">
-                        {sub.chapters.length} Chapters
+                        {sub.chapters.length} {chapLabel} · {audioTotal} {audioLabel}
                       </Badge>
                     </div>
                     <h3 className="font-display text-lg font-bold text-foreground group-hover:text-primary transition-colors">
                       {sub.name}
                     </h3>
-                    <p className="text-xs text-muted-foreground line-clamp-2">
+                    <p className="text-xs text-muted-foreground leading-relaxed">
                       {sub.description ||
-                        `Audio lectures, visual notes, and tests designed for ${classOrdinalLabel(selectedClass)}.`}
+                        `Live lessons and notes for ${classLabel(selectedClass)} ${sub.name}.`}
                     </p>
                   </div>
                   <div className="flex items-center text-xs font-bold text-primary gap-1 pt-2 border-t border-border/40">
-                    <span>Explore {sub.name} Syllabus</span>
+                    <span>Explore {sub.name}</span>
                     <ChevronRight className="size-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </Card>
@@ -850,31 +628,23 @@ function Home() {
           })}
         </div>
 
-        {classSubjects.length === 0 && (
-          <Card className="rounded-3xl border-border/70 p-8 text-center bg-card/60 space-y-3">
-            <div className="inline-flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary mx-auto">
-              <GraduationCap className="size-6" />
-            </div>
-            <h3 className="font-display text-base font-bold text-foreground">
-              Curriculum for {classOrdinalLabel(selectedClass)} is rolling out
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              New subjects and lectures are being uploaded for this grade. Browse our current catalog or check back soon!
-            </p>
-            <Button asChild size="sm" className="rounded-full">
-              <Link to="/learn" search={{ class: selectedClass }} onClick={() => handleSelectClass(selectedClass)}>
-                Browse Curriculum Explorer <ArrowRight className="size-3.5 ml-1.5" />
-              </Link>
-            </Button>
-          </Card>
+        {emptyClassSubjects.length > 0 && (
+          <p className="text-xs text-muted-foreground px-1">
+            Not yet live in {classLabel(selectedClass)}:{" "}
+            <strong className="text-foreground">
+              {emptyClassSubjects.map((s) => s.name).join(", ")}
+            </strong>{" "}
+            (no chapters uploaded yet).
+          </p>
         )}
 
         {/* Featured Spotlight Chapters for Selected Class */}
         {spotlightChapters.length > 0 && (
           <div className="space-y-3 pt-2 w-full min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 truncate">
-                <Sparkles className="size-3.5 text-primary shrink-0" /> {classOrdinalLabel(selectedClass)} Sample Chapters
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Sparkles className="size-3.5 text-primary shrink-0" />
+                {classLabel(selectedClass)} Sample Chapters
               </span>
               <Link
                 to="/learn"
@@ -882,13 +652,13 @@ function Home() {
                 onClick={() => handleSelectClass(selectedClass)}
                 className="text-xs font-bold text-primary hover:underline shrink-0"
               >
-                View all in {classOrdinalLabel(selectedClass)} →
+                View all in {classLabel(selectedClass)} →
               </Link>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3 w-full min-w-0">
               {spotlightChapters.map((chapter) => {
-                const Icon = chapter.icon;
+                const Icon = getSubjectIcon(chapter.subjectCategory);
                 return (
                   <Link
                     key={chapter.id}
@@ -897,15 +667,15 @@ function Home() {
                     onClick={() => handleSelectClass(selectedClass)}
                     className="group block h-full w-full min-w-0"
                   >
-                    <Card className="card-hover shadow-card h-full rounded-3xl border-border/70 p-4 sm:p-6 bg-card flex flex-col justify-between space-y-4 group-hover:border-primary/50 transition-all w-full min-w-0 overflow-hidden">
+                    <Card className="card-hover shadow-card h-full rounded-3xl border-border/70 p-4 sm:p-5 bg-card flex flex-col justify-between space-y-4 group-hover:border-primary/50 transition-all w-full min-w-0">
                       <div className="space-y-2.5 min-w-0">
                         <div className="flex items-center justify-between gap-2 min-w-0">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary shrink-0">
-                            <Icon className="size-3" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
+                            <Icon className="size-3.5 shrink-0" />
                             <span>{chapter.subjectCategory}</span>
                           </span>
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary truncate max-w-[55%] sm:max-w-none">
-                            {chapter.badge}
+                          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                            {classLabel(selectedClass)}
                           </span>
                         </div>
 
@@ -913,35 +683,21 @@ function Home() {
                           {chapter.title}
                         </h3>
 
-                        <div className="space-y-1 text-xs min-w-0">
-                          <p className="font-bold text-foreground/90 leading-snug line-clamp-1">
-                            {chapter.hook}
+                        {chapter.description && (
+                          <p className="text-xs text-muted-foreground leading-relaxed break-words">
+                            {chapter.description}
                           </p>
-                          <p className="text-muted-foreground leading-relaxed line-clamp-2">
-                            {chapter.outcome}
-                          </p>
-                        </div>
-
-                        {/* Included Lecture Preview */}
-                        {chapter.lessons && chapter.lessons[0] && (
-                          <div className="rounded-xl bg-secondary/60 p-2 text-[11px] flex items-center gap-2 border border-border/50 min-w-0 overflow-hidden">
-                            <div className="flex size-5 items-center justify-center rounded-full bg-primary/20 text-primary shrink-0">
-                              <Headphones className="size-3" />
-                            </div>
-                            <span className="font-medium text-foreground truncate min-w-0 flex-1">
-                              {chapter.lessons[0].title}
-                            </span>
-                          </div>
                         )}
                       </div>
 
-                      <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground min-w-0">
+                      <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
                         <span className="flex items-center gap-1 text-primary font-bold shrink-0">
-                          <Headphones className="size-3.5 shrink-0" /> {chapter.lessonCount || 1}{" "}
-                          {chapter.lessonCount === 1 ? "Audio" : "Audios"}
+                          <Headphones className="size-3.5 shrink-0" />
+                          {chapter.audioCount}{" "}
+                          {chapter.audioCount === 1 ? "Audio" : "Audios"}
                         </span>
                         <span className="text-accent group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 font-bold shrink-0">
-                          Start Chapter <ArrowRight className="size-3 shrink-0" />
+                          Open Chapter <ArrowRight className="size-3 shrink-0" />
                         </span>
                       </div>
                     </Card>
@@ -951,60 +707,41 @@ function Home() {
             </div>
           </div>
         )}
-
-        {/* Bottom Full-Width Explorer Banner */}
-        <Card className="rounded-3xl border-border/70 bg-gradient-to-r from-primary/10 via-card to-primary/5 p-5 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6 shadow-sm w-full min-w-0 overflow-hidden">
-          <div className="space-y-1.5 text-center sm:text-left min-w-0">
-            <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground break-words">
-              Ready to explore the full curriculum?
-            </h3>
-            <p className="text-xs sm:text-sm text-muted-foreground max-w-md">
-              Browse all {allChapters.length} chapters organized in sequence: Subject ➔ Chapter ➔ Lessons with audio lectures and notes.
-            </p>
-          </div>
-          <Button asChild size="lg" className="rounded-full bg-primary text-primary-foreground font-bold shadow-md hover:bg-primary/90 w-full sm:w-auto h-auto py-3 px-6 shrink-0 gap-2 text-xs sm:text-sm whitespace-normal text-center">
-            <Link to="/learn" search={{ class: selectedClass }} onClick={() => handleSelectClass(selectedClass)}>
-              Open Curriculum Explorer <ArrowRight className="size-4 shrink-0" />
-            </Link>
-          </Button>
-        </Card>
       </section>
 
-      {/* 5. CALL TO ACTION FOOTER */}
+      {/* 5. FINAL CALL TO ACTION & AI DISCLOSURE */}
       <section className="mx-auto w-full max-w-6xl px-4">
-        <div className="rounded-3xl border border-primary/30 bg-gradient-to-r from-primary/15 via-orange-500/10 to-amber-500/15 p-5 sm:p-12 text-center space-y-5 sm:space-y-6 shadow-sm w-full min-w-0 overflow-hidden">
-          <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground max-w-xl mx-auto break-words leading-tight">
-            Ready to make Class 5–12 Science &amp; Maths easy?
+        <div className="rounded-3xl border border-primary/30 bg-gradient-to-r from-primary/15 via-orange-500/10 to-amber-500/15 p-6 sm:p-10 text-center space-y-4 shadow-sm w-full min-w-0">
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground max-w-xl mx-auto leading-tight">
+            Ready to make Class 9–12 revision simpler?
           </h2>
-          <p className="text-xs sm:text-base text-muted-foreground max-w-lg mx-auto leading-relaxed">
-            Join thousands of students learning everyday with audio lectures, notes, and tests prepared under the guidance of Ritesh Sir.
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
+            Pick your class and start listening free — no payment or card needed.
           </p>
-          <div className="w-full flex justify-center">
-            <Button asChild size="lg" className="rounded-full shadow-glow font-bold px-5 sm:px-8 h-auto py-3.5 sm:py-4 text-xs sm:text-base w-full sm:w-auto max-w-sm whitespace-normal leading-snug">
+          <div className="flex justify-center pt-1">
+            <Button
+              asChild
+              size="lg"
+              className="rounded-full shadow-glow font-bold px-7 h-12 text-sm"
+            >
               <Link to="/learn" search={{}}>
-                <span>Start Learning Completely Free Now</span>
-                <ArrowRight className="size-4 shrink-0 inline ml-1.5" />
+                Explore Chapters Free
+                <ArrowRight className="size-4 shrink-0 ml-1.5" />
               </Link>
             </Button>
           </div>
-
-          {/* Bottom Transparency & Feedback Notice */}
-          <div className="pt-4 border-t border-border/40 max-w-2xl mx-auto text-center space-y-1.5 min-w-0">
-            <p className="text-[11px] sm:text-xs text-muted-foreground font-medium">
-              ⚡ <strong>AI-Generated Lectures:</strong> Audio lectures are prepared using AI under the guidance of Ritesh Sir.
-            </p>
-            <p className="text-[11px] sm:text-xs text-muted-foreground">
-              While reviewed for quality, AI can occasionally make mistakes. If you find anything, please{" "}
-              <a
-                href="https://wa.me/917000588028?text=Hi"
-                target="_blank"
-                rel="noreferrer"
-                className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
-              >
-                report to us on WhatsApp 👉
-              </a>
-            </p>
-          </div>
+          <p className="pt-3 border-t border-border/40 max-w-2xl mx-auto text-[11px] sm:text-xs text-muted-foreground leading-relaxed">
+            Audio lectures use AI-synthesised voice from Ritesh Sir&apos;s notes, reviewed by Ritesh Sir. Spot an error?{" "}
+            <a
+              href={SITE_CONTACT.whatsappUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+            >
+              Report on WhatsApp
+            </a>
+            .
+          </p>
         </div>
       </section>
     </div>
@@ -1014,6 +751,8 @@ function Home() {
 /** 2-Minute Sample Audio Player for No-Login Preview */
 function SampleAudioPlayer() {
   const [playing, setPlaying] = useState(false);
+  const [buffering, setBuffering] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [speed, setSpeed] = useState<number>(1);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -1021,20 +760,45 @@ function SampleAudioPlayer() {
   const MAX_SAMPLE_DURATION = 120; // 2 minutes (120s)
 
   const togglePlay = () => {
-    if (!audioRef.current) return;
+    const audio = audioRef.current;
+    if (!audio) return;
     if (playing) {
-      audioRef.current.pause();
+      audio.pause();
       setPlaying(false);
     } else {
-      audioRef.current.playbackRate = speed;
-      void audioRef.current
+      setErrorMsg(null);
+      setBuffering(true);
+      audio.playbackRate = speed;
+      void audio
         .play()
-        .then(() => setPlaying(true))
-        .catch((err) => {
-          console.warn("Audio play prevented:", err);
+        .then(() => {
+          setPlaying(true);
+          setBuffering(false);
+        })
+        .catch(() => {
+          setBuffering(false);
           setPlaying(false);
+          setErrorMsg("Could not play sample audio. Tap Retry.");
         });
     }
+  };
+
+  const retryLoad = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setErrorMsg(null);
+    setBuffering(true);
+    audio.load();
+    void audio
+      .play()
+      .then(() => {
+        setPlaying(true);
+        setBuffering(false);
+      })
+      .catch(() => {
+        setBuffering(false);
+        setErrorMsg("Still unable to load audio. Check your connection.");
+      });
   };
 
   useEffect(() => {
@@ -1066,11 +830,11 @@ function SampleAudioPlayer() {
   };
 
   return (
-    <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0 overflow-hidden">
+    <Card className="rounded-3xl border-border/80 p-4 sm:p-6 bg-card/90 shadow-sm space-y-4 flex flex-col justify-between w-full min-w-0">
       <div className="space-y-3 min-w-0">
         <div className="flex items-center justify-between gap-2 min-w-0">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider truncate">
-            <Headphones className="size-3.5 shrink-0" /> Sample Audio Lecture
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary uppercase tracking-wider">
+            <Headphones className="size-3.5 shrink-0" /> Sample Audio
           </span>
           <Badge variant="outline" className="text-[10px] font-semibold shrink-0">
             2 Min Preview
@@ -1078,22 +842,22 @@ function SampleAudioPlayer() {
         </div>
 
         <div className="min-w-0">
-          <h4 className="font-display text-base font-bold text-foreground break-words">
+          <h3 className="font-display text-base font-bold text-foreground break-words">
             Exploration: Entering Science
-          </h4>
+          </h3>
           <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
-            Prepared under the guidance of Ritesh Sir · 21+ Yrs Kota Experience
+            Class 9 Science · Guided by Ritesh Sir (IIT Bombay, 2004)
           </p>
         </div>
 
-        {/* Audio Waveform Animation */}
+        {/* Waveform */}
         <div className="flex items-center justify-center gap-1 h-12 bg-secondary/40 rounded-2xl p-2 px-3 overflow-hidden w-full">
           {[40, 75, 30, 90, 60, 100, 45, 80, 55, 95, 35, 85, 50, 70, 90, 40, 65, 85].map((h, i) => (
             <span
               key={i}
               className={cn(
                 "w-1 rounded-full bg-primary transition-all duration-300",
-                playing ? "animate-pulse" : "opacity-40"
+                playing ? "animate-pulse" : "opacity-40",
               )}
               style={{
                 height: playing ? `${Math.max(20, (h * ((i % 3) + 1)) % 100)}%` : `${h * 0.4}%`,
@@ -1103,7 +867,16 @@ function SampleAudioPlayer() {
           ))}
         </div>
 
-        {/* Audio Progress Bar */}
+        {errorMsg && (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-destructive/10 border border-destructive/30 px-2.5 py-1.5 text-[11px] text-destructive">
+            <span>{errorMsg}</span>
+            <button type="button" onClick={retryLoad} className="font-bold underline shrink-0">
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Progress Bar */}
         <div className="space-y-1 w-full">
           <div className="h-1.5 rounded-full bg-secondary overflow-hidden w-full">
             <div
@@ -1120,7 +893,15 @@ function SampleAudioPlayer() {
         <audio
           ref={audioRef}
           src="/sample-lecture.mp3"
-          preload="metadata"
+          preload="none"
+          onWaiting={() => setBuffering(true)}
+          onPlaying={() => setBuffering(false)}
+          onCanPlay={() => setBuffering(false)}
+          onError={() => {
+            setBuffering(false);
+            setPlaying(false);
+            setErrorMsg("Sample audio failed to load. Tap Retry.");
+          }}
           onTimeUpdate={handleTimeUpdate}
           onEnded={() => {
             setPlaying(false);
@@ -1129,15 +910,20 @@ function SampleAudioPlayer() {
         />
       </div>
 
-      {/* Player Controls */}
       <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-2 min-w-0">
         <Button
           size="sm"
           onClick={togglePlay}
-          className="rounded-full text-xs font-bold gap-1.5 px-3 sm:px-4 shadow-sm shrink-0"
+          className="rounded-full text-xs font-bold gap-1.5 px-3.5 shadow-sm shrink-0"
         >
-          {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5 fill-current" />}
-          <span>{playing ? "Pause" : "Play 2 Min"}</span>
+          {buffering ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : playing ? (
+            <Pause className="size-3.5" />
+          ) : (
+            <Play className="size-3.5 fill-current" />
+          )}
+          <span>{buffering ? "Loading…" : playing ? "Pause" : "Play 2 Min"}</span>
         </Button>
 
         <div className="flex items-center gap-1 bg-secondary/80 rounded-full p-0.5 shrink-0">
@@ -1148,7 +934,7 @@ function SampleAudioPlayer() {
               onClick={() => setSpeed(s)}
               className={cn(
                 "rounded-full px-2 py-0.5 text-[10px] font-bold transition-all",
-                speed === s ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"
+                speed === s ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {s}x

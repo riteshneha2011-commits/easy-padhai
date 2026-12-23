@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import brandLogo from "@/assets/easy-padhai-logo.png";
 import { DEFAULT_CLASS_LEVEL } from "@/lib/classes";
 import { REF_STORAGE_KEY } from "@/lib/credits";
 
@@ -19,12 +18,13 @@ export const Route = createFileRoute("/auth")({
       { title: "Sign in — Easy Padhai" },
       {
         name: "description",
-        content: "Create your free Easy Padhai account to track streaks, XP and Class 9 to 12 test scores.",
+        content:
+          "Create your free Easy Padhai account to save progress, daily streaks, and quiz scores for Class 9–12 learning.",
       },
       { property: "og:title", content: "Sign in — Easy Padhai" },
       {
         property: "og:description",
-        content: "Free Class 9 to 12 learning with audio, video, notes and instant objective tests.",
+        content: "Free online Class 9–12 audio-first learning with summaries and instant tests.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -41,6 +41,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [referralCode, setReferralCode] = useState("");
+  const [resetSent, setResetSent] = useState(false);
 
   useEffect(() => {
     if (!loading && user) navigate({ to: "/learn", replace: true });
@@ -69,6 +70,21 @@ function AuthPage() {
     if (error) return toast.error(error.message);
     toast.success("Welcome back!");
     navigate({ to: "/learn" });
+  }
+
+  async function handleForgotPassword() {
+    if (!email.trim()) {
+      toast.error("Please enter your email address first, then tap Forgot password.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/auth`,
+    });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    setResetSent(true);
+    toast.success("Password reset link sent. Please check your email inbox.");
   }
 
   async function signUp(e: React.FormEvent) {
@@ -111,19 +127,28 @@ function AuthPage() {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-10 sm:py-14">
       <div className="flex flex-col items-center gap-3 text-center">
-        <img src={brandLogo} alt="Easy Padhai" className="h-20 sm:h-24 w-auto object-contain drop-shadow-sm rounded-2xl" />
+        <picture>
+          <source srcSet="/easy-padhai-logo.webp" type="image/webp" />
+          <img
+            src="/easy-padhai-logo.png"
+            alt="Easy Padhai"
+            width={96}
+            height={96}
+            className="h-20 sm:h-24 w-auto object-contain drop-shadow-sm rounded-2xl"
+          />
+        </picture>
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
           Learn a little, every day
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground max-w-xs">
-          Free to start for Class 9–12 students. Audio, video, notes and tests.
+          Free online learning for Class 9–12 students. Audio lectures, notes, and instant tests.
         </p>
       </div>
 
       <Card className="rounded-3xl">
         <CardHeader className="pb-2">
           <CardTitle className="font-display text-xl">Your account</CardTitle>
-          <CardDescription>Sign in or create a new one in seconds.</CardDescription>
+          <CardDescription>Sign in or create a free account in seconds.</CardDescription>
         </CardHeader>
         <CardContent>
           <Button
@@ -131,7 +156,7 @@ function AuthPage() {
             className="mb-4 w-full rounded-2xl h-11 font-bold text-sm border-border/80 hover:bg-secondary/60 gap-2.5 shadow-xs"
             onClick={google}
           >
-            <svg className="size-4 shrink-0" viewBox="0 0 24 24">
+            <svg className="size-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 fill="#4285F4"
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -179,20 +204,40 @@ function AuthPage() {
                     id="email"
                     type="email"
                     required
+                    autoComplete="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setResetSent(false);
+                    }}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="password">Password</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Password</Label>
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      disabled={busy}
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
                   <Input
                     id="password"
                     type="password"
                     required
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
                 </div>
+                {resetSent && (
+                  <p className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                    Reset email sent to <strong>{email}</strong>. Check your inbox or spam folder.
+                  </p>
+                )}
                 <Button type="submit" className="w-full rounded-full" disabled={busy}>
                   {busy ? "Signing in…" : "Sign in"}
                 </Button>
@@ -206,6 +251,7 @@ function AuthPage() {
                   <Input
                     id="name"
                     required
+                    autoComplete="name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                   />
@@ -216,6 +262,7 @@ function AuthPage() {
                     id="email2"
                     type="email"
                     required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
@@ -227,6 +274,7 @@ function AuthPage() {
                     type="password"
                     required
                     minLength={6}
+                    autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
@@ -238,7 +286,7 @@ function AuthPage() {
                     </Label>
                     {referralCode && (
                       <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                        🎁 +50 credits upon 1st lesson
+                        +50 Study Coins after 1st lesson
                       </span>
                     )}
                   </div>
@@ -256,12 +304,24 @@ function AuthPage() {
               </form>
             </TabsContent>
           </Tabs>
+
+          <p className="mt-4 text-center text-[11px] text-muted-foreground leading-relaxed">
+            By continuing, you agree to our{" "}
+            <Link to="/terms" className="font-semibold text-primary hover:underline">
+              Terms of Use
+            </Link>{" "}
+            and{" "}
+            <Link to="/privacy" className="font-semibold text-primary hover:underline">
+              Privacy Policy
+            </Link>
+            . Students under 18 should sign up with a parent&apos;s permission.
+          </p>
         </CardContent>
       </Card>
 
       <p className="text-center text-xs text-muted-foreground">
         Just browsing?{" "}
-        <Link to="/learn" className="font-semibold text-primary underline-offset-4 hover:underline">
+        <Link to="/learn" search={{}} className="font-semibold text-primary underline-offset-4 hover:underline">
           Explore chapters first
         </Link>
       </p>

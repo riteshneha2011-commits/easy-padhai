@@ -705,7 +705,7 @@ function CustomAudioPlayer({
       <audio
         ref={audioRef}
         src={cleanSrc || undefined}
-        preload="auto"
+        preload="metadata"
         playsInline
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
@@ -798,15 +798,17 @@ function CustomAudioPlayer({
       </div>
 
       {errorMsg && (
-        <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
-          <span className="truncate">{errorMsg}</span>
-          <button
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <span className="font-medium">{errorMsg}</span>
+          <Button
             type="button"
+            size="sm"
+            variant="outline"
             onClick={recoverStream}
-            className="font-bold underline shrink-0 hover:text-foreground"
+            className="h-7 rounded-full border-destructive/40 px-3 text-[11px] font-bold text-destructive hover:bg-destructive/15"
           >
-            Retry
-          </button>
+            Retry audio
+          </Button>
         </div>
       )}
 

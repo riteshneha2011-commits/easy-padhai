@@ -44,8 +44,16 @@ export async function fetchCatalog(): Promise<CatalogSubject[]> {
 
   const [{ data: subjects }, { data: chapters }, { data: lessons }, { data: tests }] =
     await Promise.all([
-      supabase.from("subjects").select("*").eq("published", true).order("order_index"),
-      supabase.from("chapters").select("*").eq("published", true).order("order_index"),
+      supabase
+        .from("subjects")
+        .select("id, slug, name, class_level, description, order_index")
+        .eq("published", true)
+        .order("order_index"),
+      supabase
+        .from("chapters")
+        .select("id, subject_id, slug, title, description, order_index")
+        .eq("published", true)
+        .order("order_index"),
       supabase
         .from("lessons")
         .select("id, chapter_id, title, order_index, kind, duration_minutes, audio_url, video_url, pdf_url, summary")
@@ -53,7 +61,7 @@ export async function fetchCatalog(): Promise<CatalogSubject[]> {
         .order("order_index"),
       supabase
         .from("tests")
-        .select("id, chapter_id, description, questions(id)")
+        .select("id, chapter_id, title, description, questions(id)")
         .eq("published", true),
     ]);
 

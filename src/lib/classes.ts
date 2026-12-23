@@ -1,8 +1,8 @@
 /**
  * Source of truth for class levels.
  *
- * Supports base classes (Class 9 to 12) and dynamically added classes
- * by admins (e.g. Class 5, 6, 7, 8, etc.).
+ * Core positioning: Class 9–12.
+ * Class 5 (EVS) is kept as a small clearly labelled Foundation preview.
  */
 
 export const BASE_CLASS_LEVELS = [9, 10, 11, 12] as const;
@@ -34,7 +34,7 @@ export function getCustomClasses(): number[] {
   return [];
 }
 
-/** Save a new class level (e.g. Class 5, 7, 8) */
+/** Save a new class level */
 export function saveCustomClass(level: number): number[] {
   const norm = Math.round(Number(level));
   if (isNaN(norm) || norm <= 0) return getCustomClasses();
@@ -54,7 +54,7 @@ export function saveCustomClass(level: number): number[] {
   return current;
 }
 
-/** Returns all active classes: base classes + custom stored + extra from DB subjects */
+/** Returns all active classes: base classes (9–12) + custom stored + extra from DB subjects */
 export function getAllActiveClasses(extraFromDb?: (number | null | undefined)[]): number[] {
   const custom = getCustomClasses();
   const db = (extraFromDb ?? [])
@@ -63,11 +63,16 @@ export function getAllActiveClasses(extraFromDb?: (number | null | undefined)[])
   return Array.from(set).sort((a, b) => a - b);
 }
 
-/** Brand-level range copy */
-export const CLASS_RANGE_LABEL = `Class 9–12 & Beyond`;
+/** True for lower-grade preview sections outside the core Class 9–12 range. */
+export function isFoundationClass(level: number | null | undefined): boolean {
+  return level != null && level > 0 && level < 9;
+}
 
-/** Label for active classes */
-export const ACTIVE_CLASS_LABEL = `Class 9, 10, 11, 12 & More`;
+/** Brand-level range copy (consistent everywhere across the site) */
+export const CLASS_RANGE_LABEL = "Class 9–12";
+
+/** Label for active core classes */
+export const ACTIVE_CLASS_LABEL = "Class 9, 10, 11 & 12";
 
 export const UPCOMING_CLASS_LABEL = "";
 
@@ -76,7 +81,9 @@ export function isClassActive(level: number | null | undefined): boolean {
 }
 
 export function classLabel(level: number | null | undefined): string {
-  return level == null ? "—" : `Class ${level}`;
+  if (level == null) return "—";
+  if (level === 5) return "Class 5 (Foundation)";
+  return `Class ${level}`;
 }
 
 export function classOrdinalLabel(level: number | null | undefined): string {
@@ -84,6 +91,7 @@ export function classOrdinalLabel(level: number | null | undefined): string {
   if (level === 1) return "Class 1st";
   if (level === 2) return "Class 2nd";
   if (level === 3) return "Class 3rd";
+  if (level === 5) return "Class 5 (EVS Preview)";
   if (level === 9) return "Class 9th";
   if (level === 10) return "Class 10th";
   if (level === 11) return "Class 11th";
@@ -95,4 +103,3 @@ export function normalizeClassLevel(value: unknown): number {
   const n = Number(value);
   return !isNaN(n) && n > 0 && Number.isInteger(n) ? n : DEFAULT_CLASS_LEVEL;
 }
-

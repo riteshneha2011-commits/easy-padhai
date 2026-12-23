@@ -1,13 +1,14 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { RouteLoadingSkeleton } from "@/components/route-loading-skeleton";
 
 export const getRouter = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
-        refetchOnWindowFocus: true,
-        staleTime: 1000 * 60 * 1, // 1 minute fresh window (auto-revalidates smoothly)
+        refetchOnWindowFocus: false,
+        staleTime: 1000 * 60 * 2, // 2 minute fresh window to avoid redundant flashes
       },
     },
   });
@@ -17,6 +18,9 @@ export const getRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
+    defaultPendingMs: 0,
+    defaultPendingMinMs: 120,
+    defaultPendingComponent: RouteLoadingSkeleton,
   });
 
   return router;

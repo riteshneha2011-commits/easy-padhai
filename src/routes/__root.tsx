@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { OnboardingGate } from "@/components/onboarding-gate";
 import { useRealtimeContentSync } from "@/hooks/use-realtime-content";
 import { Toaster } from "@/components/ui/sonner";
@@ -89,7 +90,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
             }}
             className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            {isChunkError ? "Update now 🔄" : "Try again"}
+            {isChunkError ? "Update now" : "Try again"}
           </button>
           <a
             href="/"
@@ -108,11 +109,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Easy Padhai — Class 9–12 learning that actually sticks" },
+      { title: "Easy Padhai — Class 9–12 audio-first learning in simple Hinglish" },
       {
         name: "description",
         content:
-          "Audio lectures, video lessons, quick summaries, PDF notes and instant objective tests for Class 9 to 12 students. Class 9 is live now.",
+          "Listen, watch, revise and practice for Class 9–12 in simple Hinglish. Guided by Ritesh Sir (IIT Bombay, 2004 · 22 yrs teaching experience). Free online learning.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -203,9 +204,7 @@ function RootComponent() {
             {/* Required: nested routes render here. */}
             <Outlet />
           </main>
-          <footer className="border-t border-border/70 py-8 text-center text-sm text-muted-foreground pb-24 md:pb-8">
-            Easy Padhai — built for Class 9–12 learners.
-          </footer>
+          <SiteFooter />
         </div>
         <Toaster position="top-center" richColors />
       </AuthProvider>

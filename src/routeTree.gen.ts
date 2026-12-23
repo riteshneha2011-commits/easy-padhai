@@ -17,9 +17,11 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RevisionRouteImport } from './routes/revision'
 import { Route as SimulationsRouteImport } from './routes/simulations'
 import { Route as TeachRouteImport } from './routes/teach'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as CCodeRouteImport } from './routes/c.$code'
 import { Route as LearnIndexRouteImport } from './routes/learn.index'
@@ -66,6 +68,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RevisionRoute = RevisionRouteImport.update({
   id: '/revision',
   path: '/revision',
@@ -79,6 +86,11 @@ const SimulationsRoute = SimulationsRouteImport.update({
 const TeachRoute = TeachRouteImport.update({
   id: '/teach',
   path: '/teach',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WalletRoute = WalletRouteImport.update({
@@ -116,9 +128,11 @@ export interface FileRoutesByFullPath {
   '/leaderboard': typeof LeaderboardRoute
   '/offline': typeof OfflineRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
   '/revision': typeof RevisionRoute
   '/simulations': typeof SimulationsRoute
   '/teach': typeof TeachRoute
+  '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
   '/c/$code': typeof CCodeRoute
   '/learn/$slug': typeof LearnSlugRoute
@@ -134,9 +148,11 @@ export interface FileRoutesByTo {
   '/leaderboard': typeof LeaderboardRoute
   '/offline': typeof OfflineRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
   '/revision': typeof RevisionRoute
   '/simulations': typeof SimulationsRoute
   '/teach': typeof TeachRoute
+  '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
   '/c/$code': typeof CCodeRoute
   '/learn/$slug': typeof LearnSlugRoute
@@ -153,9 +169,11 @@ export interface FileRoutesById {
   '/leaderboard': typeof LeaderboardRoute
   '/offline': typeof OfflineRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
   '/revision': typeof RevisionRoute
   '/simulations': typeof SimulationsRoute
   '/teach': typeof TeachRoute
+  '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
   '/c/$code': typeof CCodeRoute
   '/learn/$slug': typeof LearnSlugRoute
@@ -173,9 +191,11 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/offline'
     | '/onboarding'
+    | '/privacy'
     | '/revision'
     | '/simulations'
     | '/teach'
+    | '/terms'
     | '/wallet'
     | '/c/$code'
     | '/learn/$slug'
@@ -191,9 +211,11 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/offline'
     | '/onboarding'
+    | '/privacy'
     | '/revision'
     | '/simulations'
     | '/teach'
+    | '/terms'
     | '/wallet'
     | '/c/$code'
     | '/learn/$slug'
@@ -209,9 +231,11 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/offline'
     | '/onboarding'
+    | '/privacy'
     | '/revision'
     | '/simulations'
     | '/teach'
+    | '/terms'
     | '/wallet'
     | '/c/$code'
     | '/learn/$slug'
@@ -228,9 +252,11 @@ export interface RootRouteChildren {
   LeaderboardRoute: typeof LeaderboardRoute
   OfflineRoute: typeof OfflineRoute
   OnboardingRoute: typeof OnboardingRoute
+  PrivacyRoute: typeof PrivacyRoute
   RevisionRoute: typeof RevisionRoute
   SimulationsRoute: typeof SimulationsRoute
   TeachRoute: typeof TeachRoute
+  TermsRoute: typeof TermsRoute
   WalletRoute: typeof WalletRoute
   CCodeRoute: typeof CCodeRoute
   LearnSlugRoute: typeof LearnSlugRoute
@@ -296,6 +322,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/revision': {
       id: '/revision'
       path: '/revision'
@@ -315,6 +348,13 @@ declare module '@tanstack/react-router' {
       path: '/teach'
       fullPath: '/teach'
       preLoaderRoute: typeof TeachRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wallet': {
@@ -364,9 +404,11 @@ const rootRouteChildren: RootRouteChildren = {
   LeaderboardRoute: LeaderboardRoute,
   OfflineRoute: OfflineRoute,
   OnboardingRoute: OnboardingRoute,
+  PrivacyRoute: PrivacyRoute,
   RevisionRoute: RevisionRoute,
   SimulationsRoute: SimulationsRoute,
   TeachRoute: TeachRoute,
+  TermsRoute: TermsRoute,
   WalletRoute: WalletRoute,
   CCodeRoute: CCodeRoute,
   LearnSlugRoute: LearnSlugRoute,

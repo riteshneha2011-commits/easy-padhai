@@ -76,19 +76,19 @@ export function ClassSwitcher({ className, size = "sm", showLabel = true }: Clas
                 <span className={cn(isSelected ? "text-primary font-bold" : "text-foreground")}>
                   {classLabel(classNum)}
                 </span>
-                {classNum === 9 && (
-                  <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                    Live
+                {classNum === 5 && (
+                  <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                    EVS Preview
                   </span>
                 )}
-                {classNum !== 9 && count > 0 && (
+                {classNum !== 5 && count > 0 && (
                   <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
                     {count === 1 ? "1 Subject" : `${count} Subjects`}
                   </span>
                 )}
-                {classNum !== 9 && count === 0 && (
+                {classNum !== 5 && count === 0 && (
                   <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                    Active
+                    Coming soon
                   </span>
                 )}
               </div>

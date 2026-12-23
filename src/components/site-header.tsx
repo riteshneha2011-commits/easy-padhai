@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Coins, Flame, LogOut, Menu, X, BookOpen, LayoutDashboard, RotateCcw, Wallet as WalletIcon, ShieldCheck, Download, WifiOff, Gift, Users, Sparkles, Trophy, GraduationCap } from "lucide-react";
+import { Coins, Flame, LogOut, Menu, X, BookOpen, LayoutDashboard, RotateCcw, ShieldCheck, Download, WifiOff, Gift, Sparkles, GraduationCap } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -163,19 +163,7 @@ export function SiteHeader() {
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground",
               )}
             >
-              🎁 Invite &amp; Earn
-            </Link>
-            <Link
-              to="/leaderboard"
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors flex items-center gap-1.5",
-                pathname.startsWith("/leaderboard")
-                  ? "bg-primary/15 text-primary font-bold"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
-            >
-              <Trophy className="size-3.5 text-amber-500" />
-              <span>Leaderboard</span>
+              Invite &amp; Study Coins
             </Link>
           </nav>
 
@@ -228,11 +216,10 @@ export function SiteHeader() {
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
                   to="/wallet"
-                  className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 shadow-sm hover:bg-emerald-500/25 transition-colors shrink-0"
-                  title="Claim 100 free credits on sign up"
+                  className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors shrink-0"
+                  title="How free access and Study Coins work"
                 >
-                  <Gift className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>100 Free Credits</span>
+                  <span>Free Online</span>
                 </Link>
 
                 {/* Theme & Sign In for guests */}
@@ -338,11 +325,11 @@ export function SiteHeader() {
                 <div className="flex items-center gap-1.5">
                   <Gift className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <h4 className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                    100 Free Credits
+                    Free Online Learning
                   </h4>
                 </div>
                 <p className="text-[10px] text-muted-foreground leading-tight">
-                  Sign up free for daily streaks, tests, and audio lessons.
+                  Sign in free to track progress, streaks, and earn Study Coins for offline downloads.
                 </p>
                 <Button asChild size="sm" className="w-full rounded-lg shadow-glow font-bold text-[11px] h-7">
                   <Link to="/auth" onClick={() => setOpen(false)}>Sign in / Join Free</Link>
@@ -402,17 +389,6 @@ export function SiteHeader() {
                   <span className="truncate">Offline Downloads</span>
                 </Link>
                 <Link
-                  to="/leaderboard"
-                  onClick={() => setOpen(false)}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-secondary",
-                    pathname.startsWith("/leaderboard") ? "bg-primary/15 text-primary font-bold" : "text-foreground",
-                  )}
-                >
-                  <Trophy className="size-3.5 text-amber-500 shrink-0" />
-                  <span className="truncate">Leaderboard &amp; Badges</span>
-                </Link>
-                <Link
                   to="/about"
                   onClick={() => setOpen(false)}
                   className={cn(
@@ -439,7 +415,7 @@ export function SiteHeader() {
                   )}
                 >
                   <Coins className="size-4 text-amber-500" />
-                  Credits Wallet &amp; Daily Bonus
+                  Study Coins &amp; Invite Friends
                 </Link>
               </div>
 

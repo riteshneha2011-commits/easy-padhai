@@ -86,15 +86,15 @@ export function PodcastModeDialog({
             </div>
             <div className="min-w-0 flex-1 text-xs">
               <p className="font-bold text-foreground">
-                {isHindi ? "स्मूथ ऑटो-अनलॉक (10 Credits Auto-Deduct)" : "Seamless Auto-Unlock (10 Credits Deduction)"}
+                {isHindi ? "फ्री ऑनलाइन स्ट्रीमिंग" : "Free Online Playback"}
               </p>
               <p className="text-muted-foreground mt-0.5">
                 {isHindi
-                  ? "चैप्टर का पहला लेक्चर फ्री है। आगे के लॉक लेक्चर्स आपके बैलेंस से 10 क्रेडिट्स कटकर बिना रुकावट बजते रहेंगे।"
-                  : "The first lecture of every chapter is 100% free. Subsequent locked lectures auto-unlock from your credit balance without interrupting your study flow."}
+                  ? "लॉग-इन करने पर सभी लाइव ऑनलाइन लेक्चर्स बिना किसी पेमेंट के फ्री बजते हैं। Study Coins केवल ऑफ़लाइन डाउनलोड (10 coins / lecture) के लिए हैं।"
+                  : "All live online lectures play free when you are signed in. Study Coins are free reward points used only for offline downloads (10 coins per lecture)."}
               </p>
               <span className="inline-block mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                {isHindi ? `वर्तमान बैलेंस: ${userCredits} Credits` : `Current Balance: ${userCredits} Credits`}
+                {isHindi ? `Study Coins बैलेंस: ${userCredits}` : `Study Coins Balance: ${userCredits}`}
               </span>
             </div>
           </div>

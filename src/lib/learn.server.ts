@@ -3,6 +3,7 @@ import { awardXp, grantBadge, touchStreak } from "./gamify.server";
 import { applyStreakLadderFor, awardCredits, qualifyReferralFor } from "./credits.server";
 import { CREDIT_REWARDS } from "./credits";
 import { parseLessonSchedule } from "./schedule";
+import { detectSubjectCategory } from "./subject-category";
 
 export async function completeLessonFor(userId: string, lessonId: string) {
   const [existingRes, lessonRes] = await Promise.all([
@@ -72,65 +73,6 @@ export async function completeLessonFor(userId: string, lessonId: string) {
   return { alreadyDone: false, xp: 10, credits: totalCredits };
 }
 
-function detectSubjectCategory(
-  slug: string,
-  title: string,
-  subjectName: string,
-  description?: string | null,
-): string {
-  const pName = (subjectName ?? "").toLowerCase();
-  if (
-    pName.includes("social") ||
-    pName.includes("history") ||
-    pName.includes("geography") ||
-    pName.includes("civics") ||
-    pName.includes("economics") ||
-    pName.includes("sst")
-  ) {
-    return "Social Science";
-  }
-  if (pName.includes("math")) {
-    return "Mathematics";
-  }
-  const text = `${slug} ${title} ${description ?? ""}`.toLowerCase();
-  if (
-    text.includes("history") ||
-    text.includes("geography") ||
-    text.includes("civics") ||
-    text.includes("economics") ||
-    text.includes("revolution") ||
-    text.includes("democracy") ||
-    text.includes("constitution") ||
-    text.includes("drainage")
-  ) {
-    return "Social Science";
-  }
-  if (
-    text.includes("atom") ||
-    text.includes("matter") ||
-    text.includes("mixture") ||
-    text.includes("chemical") ||
-    text.includes("reaction") ||
-    text.includes("solution") ||
-    text.includes("acid") ||
-    text.includes("base")
-  ) {
-    return "Chemistry";
-  }
-  if (
-    text.includes("cell") ||
-    text.includes("tissue") ||
-    text.includes("life") ||
-    text.includes("living") ||
-    text.includes("organism") ||
-    text.includes("diversity") ||
-    text.includes("reproduction")
-  ) {
-    return "Biology";
-  }
-  return "Physics";
-}
-
 export async function getDashboardFor(userId: string, requestedClassLevel?: number) {
   const profileRes = await supabaseAdmin.from("profiles").select("*").eq("id", userId).maybeSingle();
   const profile = profileRes.data;
@@ -196,7 +138,6 @@ export async function getDashboardFor(userId: string, requestedClassLevel?: numb
       chapter.slug,
       chapter.title,
       subjectName,
-      chapter.description,
     );
 
     return {

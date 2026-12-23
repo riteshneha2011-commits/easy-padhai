@@ -49,7 +49,7 @@ export function referralLink(origin: string, code: string) {
 }
 
 export function whatsappShare(link: string) {
-  const text = `I'm learning on Easy Padhai (Class 9–12) — audio + video lectures, notes and instant tests, all free. Join with my link and we both get 50 bonus credits: ${link}`;
+  const text = `I'm learning on Easy Padhai (Class 9–12) — audio lectures, notes and instant tests, all free online. Join with my link and we both earn 50 Study Coins for offline downloads: ${link}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
