@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { getCatalog } from "@/lib/content.functions";
 import { getUserCompletedLessons } from "@/lib/learn.functions";
+import { getRevisionCounts } from "@/lib/revision.functions";
+import { listAllOfflineLessons } from "@/lib/offline-storage";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveClass } from "@/hooks/use-active-class";
 import { ClassSwitcher } from "@/components/class-switcher";
@@ -218,6 +220,36 @@ export default function LearnIndex() {
     [completedQuery.data]
   );
 
+  const revisionCountsQuery = useQuery({
+    queryKey: ["revision-counts", user?.id],
+    queryFn: () => getRevisionCounts(),
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  });
+
+  const [offlineCount, setOfflineCount] = useState(0);
+  useEffect(() => {
+    if (!user || typeof window === "undefined") {
+      setOfflineCount(0);
+      return;
+    }
+    let cancelled = false;
+    void listAllOfflineLessons().then((items) => {
+      if (!cancelled) setOfflineCount(items.length);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const hasSavedRevisionItems =
+    Boolean(user) &&
+    (revisionCountsQuery.data?.bookmarks ?? 0) +
+      (revisionCountsQuery.data?.bank ?? 0) +
+      (revisionCountsQuery.data?.mistakes ?? 0) +
+      offlineCount >
+      0;
+
   // Helper icon for subjects
   function getSubjectIcon(name: string) {
     const n = (name ?? "").toLowerCase();
@@ -355,41 +387,43 @@ export default function LearnIndex() {
         </div>
       )}
 
-      {/* 3. 60-Second Memory Boost */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-card p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm w-full">
-        <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0 w-full">
-          <div className="size-10 sm:size-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md mt-0.5 sm:mt-0">
-            <Sparkles className="size-5 sm:size-6" />
-          </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2.5 py-0.5 rounded-full shrink-0">
-                60-Sec Memory Boost
-              </span>
-              <span className="text-xs text-muted-foreground font-semibold truncate hidden xs:inline">
-                Spaced Repetition & Weak Spot Drill
-              </span>
+      {/* 3. 60-Second Memory Boost (signed-in users with saved items only) */}
+      {hasSavedRevisionItems && (
+        <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-card p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm w-full">
+          <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0 w-full">
+            <div className="size-10 sm:size-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md mt-0.5 sm:mt-0">
+              <Sparkles className="size-5 sm:size-6" />
             </div>
-            <p className="text-sm font-bold text-foreground">
-              Review saved bookmarks, key concepts & your mistake box
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Short daily recall of your saved bookmarks, key concepts, and quiz mistakes.
-            </p>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2.5 py-0.5 rounded-full shrink-0">
+                  60-Sec Memory Boost
+                </span>
+                <span className="text-xs text-muted-foreground font-semibold truncate hidden xs:inline">
+                  Spaced Repetition & Weak Spot Drill
+                </span>
+              </div>
+              <p className="text-sm font-bold text-foreground">
+                Review saved bookmarks, key concepts & your mistake box
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Short daily recall of your saved bookmarks, key concepts, and quiz mistakes.
+              </p>
+            </div>
           </div>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="rounded-xl font-bold gap-1.5 border-amber-500/40 hover:bg-amber-500/15 text-foreground shrink-0 w-full sm:w-auto h-10 px-4"
+          >
+            <Link to="/revision">
+              <span>Quick Revision</span>
+              <ArrowRight className="size-4 text-amber-600 dark:text-amber-400" />
+            </Link>
+          </Button>
         </div>
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="rounded-xl font-bold gap-1.5 border-amber-500/40 hover:bg-amber-500/15 text-foreground shrink-0 w-full sm:w-auto h-10 px-4"
-        >
-          <Link to="/revision">
-            <span>Quick Revision</span>
-            <ArrowRight className="size-4 text-amber-600 dark:text-amber-400" />
-          </Link>
-        </Button>
-      </div>
+      )}
 
       {/* 4. If Class has no chapters yet: Launching Soon Card */}
       {isClassComingSoon && (

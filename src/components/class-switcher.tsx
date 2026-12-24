@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { GraduationCap, Check, ChevronDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useActiveClass } from "@/hooks/use-active-class";
@@ -22,6 +22,7 @@ interface ClassSwitcherProps {
 
 export function ClassSwitcher({ className, size = "sm", showLabel = true }: ClassSwitcherProps) {
   const { activeClass, switchClass, allClasses, classLabel } = useActiveClass();
+  const [open, setOpen] = useState(false);
 
   const { data: catalogSubjects } = useQuery({
     queryKey: ["catalog"],
@@ -40,7 +41,7 @@ export function ClassSwitcher({ className, size = "sm", showLabel = true }: Clas
   }, [catalogSubjects]);
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="outline"
@@ -55,7 +56,10 @@ export function ClassSwitcher({ className, size = "sm", showLabel = true }: Clas
           <ChevronDown className="size-3 opacity-70 shrink-0" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5 shadow-xl border-border/80">
+      <DropdownMenuContent
+        align="end"
+        className="w-56 rounded-2xl p-1.5 shadow-xl border-border/80 data-[state=closed]:animate-none data-[state=closed]:hidden data-[state=closed]:pointer-events-none"
+      >
         <DropdownMenuLabel className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-2 py-1.5">
           Select Your Class
         </DropdownMenuLabel>
@@ -66,7 +70,10 @@ export function ClassSwitcher({ className, size = "sm", showLabel = true }: Clas
           return (
             <DropdownMenuItem
               key={classNum}
-              onClick={() => switchClass(classNum)}
+              onSelect={() => {
+                setOpen(false);
+                void switchClass(classNum);
+              }}
               className={cn(
                 "flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium cursor-pointer transition-colors",
                 isSelected && "bg-primary/10 font-bold text-primary",
