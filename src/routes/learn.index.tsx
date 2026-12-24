@@ -73,19 +73,25 @@ export default function LearnIndex() {
     return allSubjects.find((s) => s.id === searchParams.subject || s.slug === searchParams.subject) ?? null;
   }, [allSubjects, searchParams?.subject]);
 
-  // Determine the effective class level
+  // Determine the effective class level (URL param always wins)
   const effectiveClass = useMemo(() => {
     if (targetSubjectFromUrl) return targetSubjectFromUrl.class_level;
-    if (searchParams?.class) return Number(searchParams.class);
+    if (searchParams?.class && !Number.isNaN(Number(searchParams.class))) {
+      return Number(searchParams.class);
+    }
     return activeClass;
   }, [targetSubjectFromUrl, searchParams?.class, activeClass]);
 
-  // Synchronize global activeClass if effectiveClass differs
+  // On plain /learn (no ?class= param), write ?class= so refresh & shared links keep the selected class
   useEffect(() => {
-    if (effectiveClass && effectiveClass !== activeClass) {
-      void switchClass(effectiveClass);
+    if (!searchParams?.class && !targetSubjectFromUrl && effectiveClass) {
+      void navigate({
+        to: "/learn",
+        search: { class: effectiveClass },
+        replace: true,
+      });
     }
-  }, [effectiveClass, activeClass, switchClass]);
+  }, [searchParams?.class, targetSubjectFromUrl, effectiveClass, navigate]);
 
   // Filter subjects for effective class, prioritizing subjects with available content
   const classSubjects = useMemo(() => {
@@ -114,10 +120,10 @@ export default function LearnIndex() {
 
   const isClassComingSoon = totalChaptersInClass === 0;
 
-  // Selected subject: "all" or specific subject ID
+  // Selected subject: "all" or specific subject ID (defaults to All Subjects)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(() => {
     if (targetSubjectFromUrl) return targetSubjectFromUrl.id;
-    return classSubjects[0]?.id ?? "all";
+    return "all";
   });
 
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -178,14 +184,15 @@ export default function LearnIndex() {
     }
   }, [navigate, activeClass, classSubjects]);
 
-  // Sync selectedSubjectId if URL changes or active class changes
+  // Reset subject filter to "All Subjects" whenever the active class changes,
+  // unless the URL explicitly specifies a ?subject= that belongs to this class.
   useEffect(() => {
-    if (targetSubjectFromUrl) {
+    if (targetSubjectFromUrl && targetSubjectFromUrl.class_level === effectiveClass) {
       setSelectedSubjectId(targetSubjectFromUrl.id);
-    } else if (selectedSubjectId !== "all" && !classSubjects.some((s) => s.id === selectedSubjectId)) {
-      setSelectedSubjectId(classSubjects[0]?.id ?? "all");
+    } else {
+      setSelectedSubjectId("all");
     }
-  }, [targetSubjectFromUrl, classSubjects, selectedSubjectId]);
+  }, [effectiveClass, targetSubjectFromUrl]);
 
   const handleSubjectSelect = (subId: string) => {
     setSelectedSubjectId(subId);
@@ -252,7 +259,7 @@ export default function LearnIndex() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-              <GraduationCap className="size-3.5" /> {classLabel(activeClass)} Curriculum
+              <GraduationCap className="size-3.5" /> {classLabel(effectiveClass)} Curriculum
             </div>
             <ClassSwitcher size="sm" />
           </div>

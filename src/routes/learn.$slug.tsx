@@ -1685,6 +1685,7 @@ function LessonPanel({
             onTogglePodcastMode={onTogglePodcastMode}
             userCredits={currentBalance}
             signedIn={signedIn}
+            durationMinutes={lesson.duration_minutes}
             onShare={() => setShareOpen(true)}
           />
         );

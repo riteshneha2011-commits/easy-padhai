@@ -67,7 +67,10 @@ function maybeApplyEdgeCacheHeaders(request: Request, response: Response): Respo
   if (authHeader || cookieHeader.includes("sb-")) return response;
 
   const headers = new Headers(response.headers);
-  headers.set("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
+  const cacheValue = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
+  headers.set("Cache-Control", cacheValue);
+  headers.set("CDN-Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+  headers.set("Vercel-CDN-Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

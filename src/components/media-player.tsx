@@ -62,6 +62,7 @@ type Props = {
   onTogglePodcastMode?: (enabled: boolean) => void;
   userCredits?: number;
   signedIn?: boolean;
+  durationMinutes?: number | null;
   onShare?: () => void;
 };
 
@@ -132,6 +133,7 @@ function CustomAudioPlayer({
   onTogglePodcastMode,
   userCredits = 0,
   signedIn = false,
+  durationMinutes = null,
   isLoadingUrl = false,
   onShare,
 }: {
@@ -154,6 +156,7 @@ function CustomAudioPlayer({
   onTogglePodcastMode?: (enabled: boolean) => void;
   userCredits?: number;
   signedIn?: boolean;
+  durationMinutes?: number | null;
   isLoadingUrl?: boolean;
   onShare?: () => void;
 }) {
@@ -706,7 +709,7 @@ function CustomAudioPlayer({
       <audio
         ref={audioRef}
         src={cleanSrc || undefined}
-        preload="metadata"
+        preload="none"
         playsInline
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
@@ -827,7 +830,13 @@ function CustomAudioPlayer({
         />
         <div className="flex justify-between text-xs font-medium text-muted-foreground">
           <span>{formatTime(currentTime)}</span>
-          <span>{duration > 0 ? formatTime(duration) : "--:--"}</span>
+          <span>
+            {duration > 0
+              ? formatTime(duration)
+              : durationMinutes && durationMinutes > 0
+              ? `~${durationMinutes} min`
+              : "00:00"}
+          </span>
         </div>
       </div>
 
@@ -971,6 +980,7 @@ function SingleMediaPlayer({
   onTogglePodcastMode,
   userCredits,
   signedIn,
+  durationMinutes,
   onShare,
 }: {
   value: string;
@@ -991,6 +1001,7 @@ function SingleMediaPlayer({
   onTogglePodcastMode?: (enabled: boolean) => void;
   userCredits?: number;
   signedIn?: boolean;
+  durationMinutes?: number | null;
   onShare?: () => void;
 }) {
   const stored = isStorageRef(value);
@@ -1170,6 +1181,7 @@ function SingleMediaPlayer({
         onTogglePodcastMode={onTogglePodcastMode}
         userCredits={userCredits}
         signedIn={signedIn}
+        durationMinutes={durationMinutes}
         onShare={onShare}
       />
     );
@@ -1399,6 +1411,7 @@ export function MediaPlayer({
   onTogglePodcastMode,
   userCredits,
   signedIn,
+  durationMinutes,
   onShare,
 }: Props) {
   const effectiveKind: "audio" | "video" | "pdf" =
@@ -1529,6 +1542,7 @@ export function MediaPlayer({
       onTogglePodcastMode={onTogglePodcastMode}
       userCredits={userCredits}
       signedIn={signedIn}
+      durationMinutes={durationMinutes}
       onShare={onShare}
     />
   );

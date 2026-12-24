@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useAuth } from "./use-auth";
 import { updateMyClassLevel } from "@/lib/profile.functions";
 import { getCatalog } from "@/lib/content.functions";
@@ -14,14 +15,32 @@ import {
 
 const STORAGE_KEY = "easy-padhai-active-class";
 
+function parseClassFromSearch(searchStr: string | undefined): number | null {
+  if (!searchStr) return null;
+  try {
+    const params = new URLSearchParams(searchStr);
+    const raw = params.get("class");
+    if (!raw) return null;
+    const n = Number(raw);
+    return !Number.isNaN(n) && n > 0 && Number.isInteger(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useActiveClass() {
   const { user, profile, refresh } = useAuth();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const searchStr = useRouterState({ select: (s) => s.location.searchStr });
+
+  const urlClass = useMemo(() => parseClassFromSearch(searchStr), [searchStr]);
 
   // Query catalog data so all components dynamically discover all classes with content in the database
   const { data: catalogSubjects } = useQuery({
     queryKey: ["catalog"],
     queryFn: () => getCatalog(),
-    staleTime: 60_000,
+    staleTime: 1000 * 60 * 5,
   });
 
   const [customClasses, setCustomClasses] = useState<number[]>(() => getCustomClasses());
@@ -34,10 +53,13 @@ export function useActiveClass() {
     return getAllActiveClasses([...dbClasses, ...customClasses]);
   }, [dbClasses, customClasses]);
 
-  const [activeClass, setActiveClass] = useState<number>(() => {
+  const [storedClass, setStoredClass] = useState<number>(() => {
     if (profile?.class_level) return normalizeClassLevel(profile.class_level);
     return DEFAULT_CLASS_LEVEL;
   });
+
+  // Always prefer ?class= in the URL on first render / during skeleton loading
+  const activeClass = urlClass ?? storedClass;
 
   // Client-side initialization from localStorage after initial render to prevent SSR hydration mismatch
   useEffect(() => {
@@ -48,7 +70,7 @@ export function useActiveClass() {
       if (saved) {
         const norm = normalizeClassLevel(saved);
         if (norm !== DEFAULT_CLASS_LEVEL) {
-          setActiveClass(norm);
+          setStoredClass(norm);
         }
       }
     } catch {
@@ -59,25 +81,26 @@ export function useActiveClass() {
   // Track whether we synced the logged-in user's profile class
   const syncedUserIdRef = useRef<string | null>(null);
 
-  // Sync when user logs in or profile loads:
-  // For a logged-in student, their account class_level ALWAYS sets their active view on login!
+  // Sync when user logs in or profile loads (without overriding explicit URL ?class=!)
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (user && profile?.class_level) {
       if (syncedUserIdRef.current !== user.id) {
         syncedUserIdRef.current = user.id;
         const norm = normalizeClassLevel(profile.class_level);
-        setActiveClass(norm);
-        try {
-          localStorage.setItem(STORAGE_KEY, String(norm));
-        } catch {
-          // ignore
+        setStoredClass(norm);
+        if (!urlClass) {
+          try {
+            localStorage.setItem(STORAGE_KEY, String(norm));
+          } catch {
+            // ignore
+          }
         }
       }
     } else if (!user) {
       syncedUserIdRef.current = null;
     }
-  }, [user, profile?.class_level]);
+  }, [user, profile?.class_level, urlClass]);
 
   // Sync across components and browser tabs
   useEffect(() => {
@@ -86,7 +109,7 @@ export function useActiveClass() {
     const handleCustomChange = () => {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) setActiveClass(normalizeClassLevel(saved));
+        if (saved) setStoredClass(normalizeClassLevel(saved));
       } catch {
         // ignore
       }
@@ -98,7 +121,7 @@ export function useActiveClass() {
 
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY && e.newValue) {
-        setActiveClass(normalizeClassLevel(e.newValue));
+        setStoredClass(normalizeClassLevel(e.newValue));
       }
       if (e.key === "easypadhai_custom_classes") {
         setCustomClasses(getCustomClasses());
@@ -118,7 +141,7 @@ export function useActiveClass() {
   const switchClass = useCallback(
     async (newLevel: number) => {
       const norm = normalizeClassLevel(newLevel);
-      setActiveClass(norm);
+      setStoredClass(norm);
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem(STORAGE_KEY, String(norm));
@@ -126,6 +149,22 @@ export function useActiveClass() {
         } catch {
           // ignore
         }
+      }
+
+      // Keep URL ?class= in sync on /learn and / (clearing subject/chapter on /learn)
+      const isLearnIndex = pathname === "/learn" || pathname === "/learn/";
+      if (isLearnIndex) {
+        void navigate({
+          to: "/learn",
+          search: { class: norm },
+          replace: true,
+        });
+      } else if (pathname === "/") {
+        void navigate({
+          to: "/",
+          search: { class: norm },
+          replace: true,
+        });
       }
 
       if (user) {
@@ -136,9 +175,8 @@ export function useActiveClass() {
           console.error("profile class update error", err);
         }
       }
-      // Note: Silent switch without popup toast per user request
     },
-    [user, refresh],
+    [user, refresh, navigate, pathname],
   );
 
   const addClass = useCallback((newLevel: number) => {
@@ -155,4 +193,3 @@ export function useActiveClass() {
     classLabel: classOrdinalLabel,
   };
 }
-

@@ -56,6 +56,9 @@ const catalogQuery = queryOptions({
 });
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    class: search.class ? Number(search.class) : undefined,
+  }),
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
   pendingComponent: RouteLoadingSkeleton,
   head: () => ({

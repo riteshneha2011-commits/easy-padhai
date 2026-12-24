@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
+import "katex/dist/katex.min.css";
 import { cn } from "@/lib/utils";
 
 interface MarkdownRendererProps {
