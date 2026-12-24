@@ -21,7 +21,7 @@ import {
 import { SITE_CONTACT } from "@/components/site-footer";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { isStorageRef, resolveMediaUrl } from "@/lib/storage";
+import { isStorageRef, isR2Ref, resolveR2UrlClient, resolveMediaUrl } from "@/lib/storage";
 import { classifyMedia, PLAYBACK_RATES, parseLessonVideos, type LessonVideo, VIDEO_KINDS } from "@/lib/media";
 import { getOfflineMediaUrl } from "@/lib/offline-storage";
 import { haptics } from "@/lib/haptics";
@@ -64,6 +64,8 @@ type Props = {
   signedIn?: boolean;
   durationMinutes?: number | null;
   onShare?: () => void;
+  /** Isolated teacher preview mode: loads metadata immediately, hides guest copy, never writes student prefs. */
+  previewMode?: boolean;
 };
 
 
@@ -136,6 +138,7 @@ function CustomAudioPlayer({
   durationMinutes = null,
   isLoadingUrl = false,
   onShare,
+  previewMode = false,
 }: {
   src: string;
   title: string;
@@ -159,6 +162,7 @@ function CustomAudioPlayer({
   durationMinutes?: number | null;
   isLoadingUrl?: boolean;
   onShare?: () => void;
+  previewMode?: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -167,8 +171,10 @@ function CustomAudioPlayer({
   const [isBuffering, setIsBuffering] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Podcast Mode state (screen-free continuous listening)
-  const [localPodcastMode, setLocalPodcastMode] = useState<boolean>(() => isPodcastMode ?? getPodcastMode());
+  // Podcast Mode state (screen-free continuous listening; isolated in Teacher Preview)
+  const [localPodcastMode, setLocalPodcastMode] = useState<boolean>(() =>
+    previewMode ? false : (isPodcastMode ?? getPodcastMode()),
+  );
   const effectivePodcastMode = isPodcastMode !== undefined ? isPodcastMode : localPodcastMode;
   const [showPodcastDialog, setShowPodcastDialog] = useState(false);
 
@@ -216,7 +222,7 @@ function CustomAudioPlayer({
     audio.playbackRate = rate;
   }, [rate]);
 
-  // Sleep Timer countdown interval
+  // Sleep Timer countdown interval — only ticks while audio is actually playing
   useEffect(() => {
     if (sleepTimer === "off" || sleepTimer === "end" || sleepSecondsLeft === null) return;
     if (sleepSecondsLeft <= 0) {
@@ -234,12 +240,14 @@ function CustomAudioPlayer({
       return;
     }
 
+    if (!isPlaying) return;
+
     const timer = setInterval(() => {
       setSleepSecondsLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : null));
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [sleepTimer, sleepSecondsLeft, onActiveChange]);
+  }, [sleepTimer, sleepSecondsLeft, isPlaying, onActiveChange]);
 
   const cycleSleepTimer = () => {
     haptics.light();
@@ -638,7 +646,18 @@ function CustomAudioPlayer({
         console.error("Audio playback recovery failed:", finalErr);
         setIsPlaying(false);
         isPlayingRef.current = false;
-        setErrorMsg("Playback issue. Tap to retry.");
+        const code = audio.error?.code;
+        const reason =
+          code === 1
+            ? "Playback aborted"
+            : code === 2
+            ? "Network error loading audio"
+            : code === 3
+            ? "Audio decode error"
+            : code === 4
+            ? "Audio format or source not supported"
+            : "Playback issue";
+        setErrorMsg(`${reason}. Tap to retry.`);
       }
     } finally {
       setIsBuffering(false);
@@ -663,10 +682,12 @@ function CustomAudioPlayer({
   const handleSelectPodcastMode = (mode: "podcast" | "normal", remember: boolean) => {
     const enabled = mode === "podcast";
     setLocalPodcastMode(enabled);
-    setPodcastModeStorage(enabled);
-    onTogglePodcastMode?.(enabled);
-    if (remember) {
-      setPodcastPromptDismissed(true);
+    if (!previewMode) {
+      setPodcastModeStorage(enabled);
+      onTogglePodcastMode?.(enabled);
+      if (remember) {
+        setPodcastPromptDismissed(true);
+      }
     }
     void startPlayback();
   };
@@ -675,12 +696,22 @@ function CustomAudioPlayer({
     haptics.light();
     const next = !effectivePodcastMode;
     setLocalPodcastMode(next);
-    setPodcastModeStorage(next);
-    onTogglePodcastMode?.(next);
+    if (!previewMode) {
+      setPodcastModeStorage(next);
+      onTogglePodcastMode?.(next);
+    }
     if (next) {
-      toast.success("Podcast Mode ON: Continuous playback enabled.");
+      toast.success(
+        previewMode
+          ? "Preview Podcast Mode ON (does not affect student settings)."
+          : "Podcast Mode ON: Continuous playback enabled.",
+      );
     } else {
-      toast.info("Podcast Mode OFF: Standard playback mode active.");
+      toast.info(
+        previewMode
+          ? "Preview Podcast Mode OFF."
+          : "Podcast Mode OFF: Standard playback mode active.",
+      );
     }
   };
 
@@ -709,7 +740,7 @@ function CustomAudioPlayer({
       <audio
         ref={audioRef}
         src={cleanSrc || undefined}
-        preload="none"
+        preload={previewMode ? "metadata" : "none"}
         playsInline
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
@@ -790,15 +821,17 @@ function CustomAudioPlayer({
             <Sparkles className="size-3.5" />
             <span>Podcast: {effectivePodcastMode ? "ON" : "OFF"}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setShowPodcastDialog(true)}
-            title="Podcast Mode details and settings"
-            aria-label="Podcast Mode details and settings"
-            className="size-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary/80 hover:bg-secondary border border-border transition-colors"
-          >
-            <Info className="size-3.5" />
-          </button>
+          {!previewMode && (
+            <button
+              type="button"
+              onClick={() => setShowPodcastDialog(true)}
+              title="Podcast Mode details and settings"
+              aria-label="Podcast Mode details and settings"
+              className="size-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground bg-secondary/80 hover:bg-secondary border border-border transition-colors"
+            >
+              <Info className="size-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -949,13 +982,15 @@ function CustomAudioPlayer({
         .
       </p>
 
-      <PodcastModeDialog
-        open={showPodcastDialog}
-        onOpenChange={setShowPodcastDialog}
-        onSelectMode={handleSelectPodcastMode}
-        userCredits={userCredits}
-        signedIn={signedIn}
-      />
+      {!previewMode && (
+        <PodcastModeDialog
+          open={showPodcastDialog}
+          onOpenChange={setShowPodcastDialog}
+          onSelectMode={handleSelectPodcastMode}
+          userCredits={userCredits}
+          signedIn={signedIn}
+        />
+      )}
     </div>
   );
 }
@@ -982,6 +1017,7 @@ function SingleMediaPlayer({
   signedIn,
   durationMinutes,
   onShare,
+  previewMode = false,
 }: {
   value: string;
   title: string;
@@ -1003,13 +1039,17 @@ function SingleMediaPlayer({
   signedIn?: boolean;
   durationMinutes?: number | null;
   onShare?: () => void;
+  previewMode?: boolean;
 }) {
-  const stored = isStorageRef(value);
-  const [url, setUrl] = useState<string | null>(stored ? null : value);
+  const isR2 = isR2Ref(value);
+  const stored = isStorageRef(value) || isR2;
+  const [url, setUrl] = useState<string | null>(
+    isR2 ? resolveR2UrlClient(value) : stored ? null : value,
+  );
   const [failed, setFailed] = useState(false);
   const [isOfflineSource, setIsOfflineSource] = useState(false);
   const [rate, setRateState] = useState<number>(() => {
-    if (typeof window === "undefined") return 1;
+    if (previewMode || typeof window === "undefined") return 1;
     try {
       const saved = localStorage.getItem("easypadhai_playback_rate");
       if (saved) {
@@ -1020,14 +1060,17 @@ function SingleMediaPlayer({
     return 1;
   });
 
-  const setRate = useCallback((newRate: number) => {
-    setRateState(newRate);
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("easypadhai_playback_rate", newRate.toString());
-      } catch {}
-    }
-  }, []);
+  const setRate = useCallback(
+    (newRate: number) => {
+      setRateState(newRate);
+      if (!previewMode && typeof window !== "undefined") {
+        try {
+          localStorage.setItem("easypadhai_playback_rate", newRate.toString());
+        } catch {}
+      }
+    },
+    [previewMode],
+  );
   const [isCheckingOffline, setIsCheckingOffline] = useState(() =>
     Boolean(lessonId && !value && (kind === "audio" || kind === "pdf")),
   );
@@ -1183,6 +1226,7 @@ function SingleMediaPlayer({
         signedIn={signedIn}
         durationMinutes={durationMinutes}
         onShare={onShare}
+        previewMode={previewMode}
       />
     );
   }
@@ -1413,6 +1457,7 @@ export function MediaPlayer({
   signedIn,
   durationMinutes,
   onShare,
+  previewMode = false,
 }: Props) {
   const effectiveKind: "audio" | "video" | "pdf" =
     rawKind || (videoUrl ? "video" : audioUrl ? "audio" : pdfUrl ? "pdf" : "video");
@@ -1544,6 +1589,7 @@ export function MediaPlayer({
       signedIn={signedIn}
       durationMinutes={durationMinutes}
       onShare={onShare}
+      previewMode={previewMode}
     />
   );
 }

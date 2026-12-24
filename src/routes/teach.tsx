@@ -105,6 +105,7 @@ function TeachRoute() {
   };
 
   const [busy, setBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState("content");
 
   const dbClassLevels = useMemo(
     () => (data?.subjects ?? []).map((s: any) => s.class_level).filter(Boolean),
@@ -165,7 +166,7 @@ function TeachRoute() {
         )}
       </div>
 
-      <Tabs defaultValue="content" className="mt-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
         <TabsList className="rounded-full flex-wrap h-auto gap-1 p-1 bg-secondary/80">
           <TabsTrigger value="content" className="rounded-full text-xs sm:text-sm font-semibold">
             1. Content Hierarchy
@@ -194,6 +195,8 @@ function TeachRoute() {
             upsertLesson={upsertLesson}
             removeRow={removeRow}
             sendNotification={sendNotification}
+            fetchTestQuestions={fetchTestQuestions}
+            onOpenAddQuiz={() => setActiveTab("questions")}
             refresh={refresh}
             run={run}
             busy={busy}

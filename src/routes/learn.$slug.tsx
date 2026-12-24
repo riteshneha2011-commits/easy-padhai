@@ -2220,7 +2220,7 @@ function LessonPanel({
         </div>
       ) : (
         <>
-          {isStaffPreview && (
+          {isStaffPreview && scheduledAt && formatScheduleDate(scheduledAt) && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-medium text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-2">
                 <span className="size-2 rounded-full bg-amber-500 animate-ping shrink-0" />
@@ -2415,7 +2415,7 @@ function LessonPanel({
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-muted-foreground px-0.5">
                     <span className="uppercase tracking-wider">4-Step Lesson Journey</span>
                     <span>
-                      {readyCount} of 4 steps live{done ? " · Lesson Completed" : ""}
+                      {`${readyCount} of 4 steps live`}{done ? " · Lesson Completed" : ""}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 rounded-2xl bg-secondary/60 p-1.5 w-full min-w-0">

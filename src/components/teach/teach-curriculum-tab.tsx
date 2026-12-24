@@ -47,7 +47,8 @@ import { MultiVideoInput } from "@/components/multi-video-input";
 import { parseLessonVideos } from "@/lib/media";
 import { AiAutofill } from "@/components/ai-autofill";
 import { MediaPlayer } from "@/components/media-player";
-import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { MarkdownRenderer, MathText } from "@/components/markdown-renderer";
+import { ChevronLeft, ChevronRight, HelpCircle, Loader2 } from "lucide-react";
 import { slugify } from "@/lib/slug";
 import { soundFx } from "@/lib/sound-effects";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,8 @@ export interface TeachCurriculumTabProps {
   upsertLesson: (args: any) => Promise<any>;
   removeRow: (args: any) => Promise<any>;
   sendNotification: (args: any) => Promise<any>;
+  fetchTestQuestions?: (args: { data: { testId: string } }) => Promise<any[]>;
+  onOpenAddQuiz?: () => void;
   refresh: () => Promise<void>;
   run: (fn: () => Promise<unknown>, message: string) => Promise<void>;
   busy?: boolean;
@@ -86,6 +89,8 @@ export function TeachCurriculumTab({
   upsertLesson,
   removeRow,
   sendNotification,
+  fetchTestQuestions,
+  onOpenAddQuiz,
   refresh,
   run,
   busy = false,
@@ -107,6 +112,61 @@ export function TeachCurriculumTab({
 
   const [activeCreatePanel, setActiveCreatePanel] = useState<"subject" | "chapter" | "lesson" | null>(null);
   const [previewLessonData, setPreviewLessonData] = useState<{ lesson: any; chapter: any; subject: any } | null>(null);
+  const [previewMediaKind, setPreviewMediaKind] = useState<"audio" | "video" | "pdf">("audio");
+  const [quizPreviewTest, setQuizPreviewTest] = useState<any | null>(null);
+  const [quizPreviewQuestions, setQuizPreviewQuestions] = useState<any[]>([]);
+  const [quizPreviewLoading, setQuizPreviewLoading] = useState(false);
+  const [quizPreviewError, setQuizPreviewError] = useState<string | null>(null);
+  const [quizPreviewIndex, setQuizPreviewIndex] = useState(0);
+  const [quizPreviewSelected, setQuizPreviewSelected] = useState<number | null>(null);
+
+  const openLessonPreview = (lesson: any, chapter: any, subject: any) => {
+    setPreviewMediaKind(lesson.audio_url ? "audio" : lesson.video_url ? "video" : "pdf");
+    setPreviewLessonData({ lesson, chapter, subject });
+  };
+
+  const getAssociatedQuiz = (lesson: any, chapter: any) => {
+    const tests: any[] = data?.tests ?? [];
+    const lessonMatch = tests.find(
+      (t) =>
+        t.lesson_id === lesson.id ||
+        t.description === `lesson:${lesson.id}` ||
+        (typeof t.description === "string" && t.description.startsWith(`lesson:${lesson.id}|`)),
+    );
+    if (lessonMatch) return lessonMatch;
+    if (lesson.kind === "summary" && chapter?.id) {
+      return (
+        tests.find(
+          (t) =>
+            t.chapter_id === chapter.id &&
+            !t.is_lesson_test &&
+            !(typeof t.description === "string" && t.description.startsWith("lesson:")),
+        ) ?? null
+      );
+    }
+    return null;
+  };
+
+  const openQuizPreview = async (test: any) => {
+    setQuizPreviewTest(test);
+    setQuizPreviewIndex(0);
+    setQuizPreviewSelected(null);
+    setQuizPreviewError(null);
+    setQuizPreviewQuestions([]);
+    if (!fetchTestQuestions) {
+      setQuizPreviewError("Quiz preview loader is unavailable.");
+      return;
+    }
+    setQuizPreviewLoading(true);
+    try {
+      const qs = await fetchTestQuestions({ data: { testId: test.id } });
+      setQuizPreviewQuestions(Array.isArray(qs) ? qs : []);
+    } catch (e) {
+      setQuizPreviewError(e instanceof Error ? e.message : "Could not load quiz questions.");
+    } finally {
+      setQuizPreviewLoading(false);
+    }
+  };
 
   const toggleAllChapters = () => {
     const nextState = !allChaptersCollapsed;
@@ -1489,7 +1549,7 @@ export function TeachCurriculumTab({
                                               size="sm"
                                               variant="outline"
                                               className="h-6 px-2 text-[11px] font-semibold gap-1 text-primary hover:bg-primary/10 border-primary/30"
-                                              onClick={() => setPreviewLessonData({ lesson: l, chapter: c, subject: sub })}
+                                              onClick={() => openLessonPreview(l, c, sub)}
                                               title="Preview as Student"
                                             >
                                               <Eye className="size-3" />
@@ -1673,107 +1733,395 @@ export function TeachCurriculumTab({
 
       {/* In-Studio Lesson Preview Dialog */}
       <Dialog open={Boolean(previewLessonData)} onOpenChange={(open) => !open && setPreviewLessonData(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8">
-          {previewLessonData && (
-            <div className="space-y-6">
-              <DialogHeader>
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <Badge variant="outline" className="text-xs">
-                    {previewLessonData.subject?.title || previewLessonData.subject?.name || "Subject"}
-                  </Badge>
-                  <span className="text-muted-foreground text-xs">/</span>
-                  <Badge variant="secondary" className="text-xs">
-                    {previewLessonData.chapter?.title || "Chapter"}
-                  </Badge>
-                  <Badge variant="default" className="text-xs bg-primary/20 text-primary hover:bg-primary/30">
-                    Order #{previewLessonData.lesson.order_index ?? previewLessonData.lesson.sort_order}
-                  </Badge>
-                </div>
-                <DialogTitle className="font-display text-xl sm:text-2xl font-bold">
-                  {previewLessonData.lesson.title}
-                </DialogTitle>
-                <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
-                  Teacher Preview Mode · See media, notes, and equations exactly as students will experience it.
-                </DialogDescription>
-              </DialogHeader>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 pt-0 sm:pt-0">
+          {previewLessonData && (() => {
+            const pLesson = previewLessonData.lesson;
+            const pChapter = previewLessonData.chapter;
+            const pSubject = previewLessonData.subject;
+            const hasAudio = Boolean(pLesson.audio_url);
+            const hasVideo = Boolean(pLesson.video_url);
+            const hasPdf = Boolean(pLesson.pdf_url);
+            const hasAnyMedia = hasAudio || hasVideo || hasPdf;
+            const isSummaryLesson = pLesson.kind === "summary";
+            const activeKind: "audio" | "video" | "pdf" =
+              (previewMediaKind === "audio" && hasAudio) ||
+              (previewMediaKind === "video" && hasVideo) ||
+              (previewMediaKind === "pdf" && hasPdf)
+                ? previewMediaKind
+                : hasAudio
+                ? "audio"
+                : hasVideo
+                ? "video"
+                : "pdf";
+            const associatedQuiz = getAssociatedQuiz(pLesson, pChapter);
+            const studentUrl = pChapter?.slug
+              ? `/learn/${pChapter.slug}?lesson=${pLesson.id}`
+              : null;
 
-              {/* Media Player */}
-              {(previewLessonData.lesson.audio_url || previewLessonData.lesson.video_url || previewLessonData.lesson.pdf_url) ? (
-                <div className="rounded-2xl overflow-hidden border border-border/70 bg-card p-4 shadow-sm">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
-                    <Sparkles className="size-3.5 text-primary" />
-                    <span>Attached Media Player</span>
+            return (
+              <div className="space-y-6">
+                <DialogHeader className="sticky top-0 z-20 -mx-6 sm:-mx-8 px-6 sm:px-8 py-4 sm:py-5 pr-12 border-b border-border/70 bg-background/95 backdrop-blur-md">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                    <Badge variant="outline" className="text-xs">
+                      {pSubject?.title || pSubject?.name || "Subject"}
+                    </Badge>
+                    <span className="text-muted-foreground text-xs">/</span>
+                    <Badge variant="secondary" className="text-xs">
+                      {pChapter?.title || "Chapter"}
+                    </Badge>
+                    <Badge variant="default" className="text-xs bg-primary/20 text-primary hover:bg-primary/30">
+                      Order #{pLesson.order_index ?? pLesson.sort_order}
+                    </Badge>
                   </div>
-                  <MediaPlayer
-                    audioUrl={previewLessonData.lesson.audio_url}
-                    videoUrl={previewLessonData.lesson.video_url}
-                    pdfUrl={previewLessonData.lesson.pdf_url}
-                    title={previewLessonData.lesson.title}
-                  />
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-                  No media (Audio/Video/PDF) attached to this lecture yet.
-                </div>
-              )}
+                  <DialogTitle className="font-display text-xl sm:text-2xl font-bold">
+                    {pLesson.title}
+                  </DialogTitle>
+                  <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
+                    Teacher Preview Mode · Isolated preview (does not change student player settings or record attempts).
+                  </DialogDescription>
+                </DialogHeader>
 
-              {/* Summary / Notes with KaTeX Markdown */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <FileText className="size-3.5 text-primary" />
-                    <span>Summary &amp; Study Notes (With Math &amp; LaTeX)</span>
-                  </h4>
-                </div>
-
-                {previewLessonData.lesson.summary ? (
-                  <div className="rounded-2xl border border-border/80 bg-background/50 p-4 sm:p-5 text-sm leading-relaxed overflow-x-auto shadow-inner">
-                    <MarkdownRenderer content={previewLessonData.lesson.summary} />
+                {/* Media Player or clean Chapter Summary Header */}
+                {hasAnyMedia ? (
+                  <div className="rounded-2xl overflow-hidden border border-border/70 bg-card p-4 shadow-sm space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Sparkles className="size-3.5 text-primary" />
+                        <span>Attached Media Player</span>
+                      </div>
+                      {[hasAudio, hasVideo, hasPdf].filter(Boolean).length > 1 && (
+                        <div className="flex items-center gap-1.5">
+                          {hasAudio && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={activeKind === "audio" ? "default" : "outline"}
+                              className="h-7 rounded-full text-[11px] font-semibold"
+                              onClick={() => setPreviewMediaKind("audio")}
+                            >
+                              <Headphones className="size-3 mr-1" /> Audio
+                            </Button>
+                          )}
+                          {hasVideo && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={activeKind === "video" ? "default" : "outline"}
+                              className="h-7 rounded-full text-[11px] font-semibold"
+                              onClick={() => setPreviewMediaKind("video")}
+                            >
+                              <Video className="size-3 mr-1" /> Video
+                            </Button>
+                          )}
+                          {hasPdf && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={activeKind === "pdf" ? "default" : "outline"}
+                              className="h-7 rounded-full text-[11px] font-semibold"
+                              onClick={() => setPreviewMediaKind("pdf")}
+                            >
+                              <FileText className="size-3 mr-1" /> PDF
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <MediaPlayer
+                      key={`${pLesson.id}-${activeKind}`}
+                      kind={activeKind}
+                      audioUrl={pLesson.audio_url}
+                      videoUrl={pLesson.video_url}
+                      pdfUrl={pLesson.pdf_url}
+                      title={pLesson.title}
+                      durationMinutes={pLesson.duration_minutes}
+                      signedIn={true}
+                      previewMode={true}
+                    />
+                  </div>
+                ) : isSummaryLesson ? (
+                  <div className="rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3 flex items-center gap-2.5">
+                    <BookOpen className="size-4 text-primary shrink-0" />
+                    <div>
+                      <p className="text-sm font-bold text-foreground">Chapter Summary</p>
+                      <p className="text-xs text-muted-foreground">
+                        Text summary lesson with equations and key revision points.
+                      </p>
+                    </div>
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-                    No summary notes written yet for this lesson. You can add notes with formulas like $E = mc^2$ in the editor!
+                  <div className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                    No media (Audio/Video/PDF) attached to this lecture yet.
+                  </div>
+                )}
+
+                {/* Summary / Notes with KaTeX Markdown */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                      <FileText className="size-3.5 text-primary" />
+                      <span>Summary &amp; Study Notes (With Math &amp; LaTeX)</span>
+                    </h4>
+                  </div>
+
+                  {pLesson.summary ? (
+                    <div className="rounded-2xl border border-border/80 bg-background/50 p-4 sm:p-5 text-sm leading-relaxed overflow-x-auto shadow-inner">
+                      <MarkdownRenderer content={pLesson.summary} />
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                      No summary notes written yet for this lesson. You can add notes with formulas like $E = mc^2$ in the editor!
+                    </div>
+                  )}
+                </div>
+
+                {/* Practice / Associated Quiz Section */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <HelpCircle className="size-3.5 text-primary" />
+                    <span>Practice / Associated Quiz</span>
+                  </h4>
+
+                  {associatedQuiz ? (
+                    <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm font-bold text-foreground">{associatedQuiz.title}</p>
+                          <Badge
+                            variant={associatedQuiz.published ? "default" : "secondary"}
+                            className="text-[10px]"
+                          >
+                            {associatedQuiz.published ? "Published" : "Draft"}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {associatedQuiz.questionCount ?? 0} questions
+                          {associatedQuiz.duration_minutes ? ` · ${associatedQuiz.duration_minutes} min` : ""}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="rounded-full text-xs font-semibold gap-1.5 shrink-0"
+                        onClick={() => void openQuizPreview(associatedQuiz)}
+                      >
+                        <Eye className="size-3.5" />
+                        <span>Preview Quiz</span>
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs text-muted-foreground">
+                        No quiz associated with this lesson.
+                      </p>
+                      {onOpenAddQuiz && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full text-xs font-semibold gap-1.5 shrink-0"
+                          onClick={() => {
+                            setPreviewLessonData(null);
+                            onOpenAddQuiz();
+                          }}
+                        >
+                          <Plus className="size-3.5" />
+                          <span>Add Quiz</span>
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Actions */}
+                <DialogFooter className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border/60">
+                  <div className="text-xs text-muted-foreground flex items-center gap-1">
+                    <span>Slug:</span>
+                    <code className="bg-secondary px-1.5 py-0.5 rounded text-[11px] font-mono text-foreground">
+                      {pChapter?.slug || pLesson.id}
+                    </code>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {studentUrl && (
+                      <Button asChild size="sm" variant="outline" className="rounded-full text-xs font-semibold gap-1.5">
+                        <a href={studentUrl} target="_blank" rel="noreferrer">
+                          <ExternalLink className="size-3.5" />
+                          <span>Open Full Student Page</span>
+                        </a>
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        const lId = pLesson.id;
+                        setPreviewLessonData(null);
+                        setEditLesson(lId);
+                      }}
+                      className="rounded-full text-xs font-semibold gap-1.5 bg-primary text-primary-foreground"
+                    >
+                      <Edit3 className="size-3.5" />
+                      <span>Edit this Lesson</span>
+                    </Button>
+                  </div>
+                </DialogFooter>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
+      {/* Read-Only Teacher Quiz Preview Modal */}
+      <Dialog
+        open={Boolean(quizPreviewTest)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setQuizPreviewTest(null);
+            setQuizPreviewQuestions([]);
+            setQuizPreviewSelected(null);
+            setQuizPreviewError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 pt-0 sm:pt-0">
+          {quizPreviewTest && (() => {
+            const total = quizPreviewQuestions.length;
+            const currentQ = total > 0 ? quizPreviewQuestions[quizPreviewIndex] : null;
+            const options: string[] = Array.isArray(currentQ?.options) ? currentQ.options : [];
+            const correctIdx: number = typeof currentQ?.correct_index === "number" ? currentQ.correct_index : -1;
+
+            return (
+              <div className="space-y-5">
+                <DialogHeader className="sticky top-0 z-20 -mx-6 sm:-mx-8 px-6 sm:px-8 py-4 pr-12 border-b border-border/70 bg-background/95 backdrop-blur-md">
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <Badge className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                      Teacher view — answer shown
+                    </Badge>
+                    <Badge variant={quizPreviewTest.published ? "default" : "secondary"} className="text-[10px]">
+                      {quizPreviewTest.published ? "Published" : "Draft"}
+                    </Badge>
+                  </div>
+                  <DialogTitle className="font-display text-lg sm:text-xl font-bold">
+                    {quizPreviewTest.title}
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-muted-foreground">
+                    Read-only preview. Selecting options here does not record attempts, XP, credits, or progress.
+                  </DialogDescription>
+                </DialogHeader>
+
+                {quizPreviewLoading ? (
+                  <div className="py-12 flex flex-col items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="size-6 animate-spin text-primary" />
+                    <span>Loading questions…</span>
+                  </div>
+                ) : quizPreviewError ? (
+                  <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+                    {quizPreviewError}
+                  </div>
+                ) : !currentQ ? (
+                  <div className="rounded-2xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+                    This quiz has no questions yet.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                      <span>
+                        Question {quizPreviewIndex + 1} of {total}
+                      </span>
+                      {currentQ.topic && (
+                        <Badge variant="outline" className="text-[10px]">
+                          {currentQ.topic}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 text-sm sm:text-base font-semibold text-foreground leading-relaxed">
+                      <MathText content={currentQ.prompt || ""} />
+                    </div>
+
+                    <div className="space-y-2">
+                      {options.map((opt, idx) => {
+                        const isCorrect = idx === correctIdx;
+                        const isSelected = quizPreviewSelected === idx;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setQuizPreviewSelected(idx)}
+                            className={cn(
+                              "w-full text-left rounded-2xl border p-3.5 text-sm flex items-start gap-3 transition-all cursor-pointer",
+                              isCorrect
+                                ? "border-emerald-500/60 bg-emerald-500/10 text-foreground"
+                                : isSelected
+                                ? "border-destructive/60 bg-destructive/10 text-foreground"
+                                : "border-border/80 bg-background hover:border-primary/40",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold border",
+                                isCorrect
+                                  ? "bg-emerald-600 text-white border-emerald-600"
+                                  : "bg-secondary text-muted-foreground border-border",
+                              )}
+                            >
+                              {String.fromCharCode(65 + idx)}
+                            </span>
+                            <span className="flex-1 pt-0.5">
+                              <MathText content={opt} />
+                            </span>
+                            {isCorrect && (
+                              <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300 shrink-0 pt-1">
+                                Correct
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {currentQ.explanation && (
+                      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                          Explanation (Teacher view)
+                        </p>
+                        <div className="text-xs sm:text-sm text-foreground/90 leading-relaxed">
+                          <MathText content={currentQ.explanation} />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full gap-1"
+                        disabled={quizPreviewIndex === 0}
+                        onClick={() => {
+                          setQuizPreviewIndex((i) => Math.max(0, i - 1));
+                          setQuizPreviewSelected(null);
+                        }}
+                      >
+                        <ChevronLeft className="size-4" /> Previous
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="rounded-full gap-1"
+                        disabled={quizPreviewIndex >= total - 1}
+                        onClick={() => {
+                          setQuizPreviewIndex((i) => Math.min(total - 1, i + 1));
+                          setQuizPreviewSelected(null);
+                        }}
+                      >
+                        Next <ChevronRight className="size-4" />
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>
-
-              {/* Footer Actions */}
-              <DialogFooter className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border/60">
-                <div className="text-xs text-muted-foreground flex items-center gap-1">
-                  <span>Slug:</span>
-                  <code className="bg-secondary px-1.5 py-0.5 rounded text-[11px] font-mono text-foreground">
-                    {previewLessonData.chapter?.slug || previewLessonData.lesson.id}
-                  </code>
-                </div>
-                <div className="flex items-center gap-2">
-                  {previewLessonData.chapter?.slug && (
-                    <Button asChild size="sm" variant="outline" className="rounded-full text-xs font-semibold gap-1.5">
-                      <a
-                        href={`/learn/${previewLessonData.chapter.slug}?lessonId=${previewLessonData.lesson.id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <ExternalLink className="size-3.5" />
-                        <span>Open Full Student Page</span>
-                      </a>
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      const lId = previewLessonData.lesson.id;
-                      setPreviewLessonData(null);
-                      setEditLesson(lId);
-                    }}
-                    className="rounded-full text-xs font-semibold gap-1.5 bg-primary text-primary-foreground"
-                  >
-                    <Edit3 className="size-3.5" />
-                    <span>Edit this Lesson</span>
-                  </Button>
-                </div>
-              </DialogFooter>
-            </div>
-          )}
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

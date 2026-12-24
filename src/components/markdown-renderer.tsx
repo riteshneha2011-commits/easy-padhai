@@ -57,9 +57,8 @@ export function renderMarkdownWithMath(content: string): string {
     return placeholder;
   });
 
-  // Match $math$ while avoiding currency like $10 or $$
+  // Match $math$ while avoiding stray single currency symbols (regex requires a closing $)
   processed = processed.replace(/(^|[^\\])\$([^\$\n]+?)\$/g, (match, prefix, math) => {
-    if (/^\s*\d+([.,]\d+)?\s*$/.test(math)) return match;
     const placeholder = `%%KATEX_INL_${tokenCounter++}%%`;
     try {
       const rendered = katex.renderToString(math.trim(), { displayMode: false, throwOnError: false });
