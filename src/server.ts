@@ -171,7 +171,11 @@ async function handleFamilyTokenExchange(request: Request, rawToken: string): Pr
   });
 }
 
-async function handleFamilyAudioProxy(request: Request, lessonId: string): Promise<Response> {
+async function handleFamilyMediaProxy(
+  request: Request,
+  lessonId: string,
+  kind: "audio" | "pdf",
+): Promise<Response> {
   const { verifyFamilySessionCookie, getPrivateClasses } = await import("./lib/visibility.server");
   const authorized = await verifyFamilySessionCookie(request.headers.get("cookie"));
   if (!authorized || !/^[0-9a-f-]{36}$/i.test(lessonId)) {
@@ -191,7 +195,7 @@ async function handleFamilyAudioProxy(request: Request, lessonId: string): Promi
 
   const { data: lesson } = await supabaseAdmin
     .from("lessons")
-    .select("id, chapter_id, audio_url, published, chapters(subject_id, subjects(class_level))")
+    .select("id, chapter_id, audio_url, pdf_url, published, chapters(subject_id, subjects(class_level))")
     .eq("id", lessonId)
     .eq("published", true)
     .maybeSingle();
@@ -201,16 +205,15 @@ async function handleFamilyAudioProxy(request: Request, lessonId: string): Promi
     lesson?.chapters as { subjects?: { class_level?: number } | null } | null
   )?.subjects?.class_level;
 
-  if (!lesson?.audio_url || typeof classLevel !== "number" || !privateClasses.has(classLevel)) {
+  const mediaRef = kind === "audio" ? lesson?.audio_url : lesson?.pdf_url;
+  if (!mediaRef || typeof classLevel !== "number" || !privateClasses.has(classLevel)) {
     return new Response("Not found", {
       status: 404,
       headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" },
     });
   }
 
-  const targetUrl = lesson.audio_url.startsWith("r2://")
-    ? resolveR2Url(lesson.audio_url)
-    : lesson.audio_url;
+  const targetUrl = mediaRef.startsWith("r2://") ? resolveR2Url(mediaRef) : mediaRef;
 
   const upstreamHeaders = new Headers();
   const range = request.headers.get("range");
@@ -218,7 +221,7 @@ async function handleFamilyAudioProxy(request: Request, lessonId: string): Promi
 
   const upstream = await fetch(targetUrl, { headers: upstreamHeaders });
   if (!upstream.ok && upstream.status !== 206) {
-    return new Response("Audio unavailable", { status: 502, headers: { "Cache-Control": "no-store" } });
+    return new Response("Media unavailable", { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 
   const resHeaders = new Headers();
@@ -250,14 +253,20 @@ export default {
 
       if (request.method === "GET" && url.pathname.startsWith("/family/audio/")) {
         const lessonId = url.pathname.slice("/family/audio/".length).split("/")[0] || "";
-        return await handleFamilyAudioProxy(request, lessonId);
+        return await handleFamilyMediaProxy(request, lessonId, "audio");
+      }
+
+      if (request.method === "GET" && url.pathname.startsWith("/family/pdf/")) {
+        const lessonId = url.pathname.slice("/family/pdf/".length).split("/")[0] || "";
+        return await handleFamilyMediaProxy(request, lessonId, "pdf");
       }
 
       if (
         request.method === "GET" &&
         url.pathname.startsWith("/family/") &&
         url.pathname !== "/family/" &&
-        !url.pathname.startsWith("/family/audio/")
+        !url.pathname.startsWith("/family/audio/") &&
+        !url.pathname.startsWith("/family/pdf/")
       ) {
         const rawToken = url.pathname.slice("/family/".length).split("/")[0] || "";
         return await handleFamilyTokenExchange(request, rawToken);
