@@ -274,8 +274,8 @@ export default function LearnIndex() {
         </div>
       </div>
 
-      {/* 2. Resume Active Learning Banner */}
-      {lastStudy && (
+      {/* 2. Resume Active Learning Banner (signed-in users only) */}
+      {user && lastStudy && (
         <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-primary/35 bg-gradient-to-r from-primary/15 via-primary/5 to-card p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm w-full">
           <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0 w-full">
             <div className="size-10 sm:size-11 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-md mt-0.5 sm:mt-0">

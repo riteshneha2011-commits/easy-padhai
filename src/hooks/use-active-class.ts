@@ -33,6 +33,16 @@ export function useActiveClass() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
+  const chapterClass = useRouterState({
+    select: (s) => {
+      const match = s.matches.find((m) => m.routeId === "/learn/$slug");
+      const loaderData = match?.loaderData as
+        | { chapter?: { subjects?: { class_level?: number | null } | null } | null }
+        | undefined;
+      const lvl = loaderData?.chapter?.subjects?.class_level;
+      return typeof lvl === "number" && lvl > 0 ? lvl : null;
+    },
+  });
 
   const urlClass = useMemo(() => parseClassFromSearch(searchStr), [searchStr]);
 
@@ -58,8 +68,8 @@ export function useActiveClass() {
     return DEFAULT_CLASS_LEVEL;
   });
 
-  // Always prefer ?class= in the URL on first render / during skeleton loading
-  const activeClass = urlClass ?? storedClass;
+  // Always prefer ?class= in the URL, then the active chapter's class on /learn/$slug
+  const activeClass = urlClass ?? chapterClass ?? storedClass;
 
   // Client-side initialization from localStorage after initial render to prevent SSR hydration mismatch
   useEffect(() => {
