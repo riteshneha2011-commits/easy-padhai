@@ -1,8 +1,9 @@
 /**
- * Source of truth for class levels.
+ * Source of truth for public class levels.
  *
- * Core positioning: Class 9–12.
- * Class 5 (EVS) is kept as a small clearly labelled Foundation preview.
+ * Public platform scope: Class 9–12 only.
+ * Private/family classes (such as Class 5) are managed strictly in Admin/Studio
+ * and accessed exclusively through the private family link.
  */
 
 export const BASE_CLASS_LEVELS = [9, 10, 11, 12] as const;
@@ -82,7 +83,6 @@ export function isClassActive(level: number | null | undefined): boolean {
 
 export function classLabel(level: number | null | undefined): string {
   if (level == null) return "—";
-  if (level === 5) return "Class 5 (Foundation)";
   return `Class ${level}`;
 }
 
@@ -91,7 +91,6 @@ export function classOrdinalLabel(level: number | null | undefined): string {
   if (level === 1) return "Class 1st";
   if (level === 2) return "Class 2nd";
   if (level === 3) return "Class 3rd";
-  if (level === 5) return "Class 5 (EVS Preview)";
   if (level === 9) return "Class 9th";
   if (level === 10) return "Class 10th";
   if (level === 11) return "Class 11th";

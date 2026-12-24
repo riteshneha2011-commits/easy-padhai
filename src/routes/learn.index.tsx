@@ -50,7 +50,7 @@ export const Route = createFileRoute("/learn/")({
       {
         name: "description",
         content:
-          "Browse live Class 9–12 chapters (plus Class 5 EVS Foundation preview) with audio lectures, revision notes, and instant tests.",
+          "Browse live Class 9–12 chapters with audio lectures, revision notes, and instant tests.",
       },
       { property: "og:title", content: "Browse Curriculum — Easy Padhai Class 9–12" },
       {
@@ -75,13 +75,20 @@ export default function LearnIndex() {
     return allSubjects.find((s) => s.id === searchParams.subject || s.slug === searchParams.subject) ?? null;
   }, [allSubjects, searchParams?.subject]);
 
-  // Determine the effective class level (URL param always wins)
+  // Determine the effective class level (public catalog is Class 9–12 only)
   const effectiveClass = useMemo(() => {
-    if (targetSubjectFromUrl) return targetSubjectFromUrl.class_level;
-    if (searchParams?.class && !Number.isNaN(Number(searchParams.class))) {
+    if (targetSubjectFromUrl && targetSubjectFromUrl.class_level >= 9 && targetSubjectFromUrl.class_level <= 12) {
+      return targetSubjectFromUrl.class_level;
+    }
+    if (
+      searchParams?.class &&
+      !Number.isNaN(Number(searchParams.class)) &&
+      Number(searchParams.class) >= 9 &&
+      Number(searchParams.class) <= 12
+    ) {
       return Number(searchParams.class);
     }
-    return activeClass;
+    return activeClass >= 9 && activeClass <= 12 ? activeClass : 9;
   }, [targetSubjectFromUrl, searchParams?.class, activeClass]);
 
   // On plain /learn (no ?class= param), write ?class= so refresh & shared links keep the selected class

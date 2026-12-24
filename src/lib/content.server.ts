@@ -1,5 +1,7 @@
 import { createPublicClient } from "./db.server";
 import { parseLessonSchedule } from "./schedule";
+import { getPrivateClasses } from "./visibility.server";
+import { invalidateCatalogStatsCache } from "./catalog-stats.server";
 
 export type CatalogLesson = {
   id: string;
@@ -46,6 +48,7 @@ let catalogInflight: Promise<CatalogSubject[]> | null = null;
 
 export function invalidateCatalogCache() {
   catalogCache = null;
+  invalidateCatalogStatsCache();
 }
 
 export async function fetchCatalog(): Promise<CatalogSubject[]> {
@@ -70,7 +73,10 @@ export async function fetchCatalog(): Promise<CatalogSubject[]> {
 }
 
 async function loadCatalogFromDb(): Promise<CatalogSubject[]> {
-  const supabase = createPublicClient();
+  const [supabase, privateClasses] = await Promise.all([
+    Promise.resolve(createPublicClient()),
+    getPrivateClasses(),
+  ]);
 
   const [{ data: subjects }, { data: chapters }, { data: lessons }, { data: tests }] =
     await Promise.all([
@@ -95,7 +101,12 @@ async function loadCatalogFromDb(): Promise<CatalogSubject[]> {
         .eq("published", true),
     ]);
 
-  return (subjects ?? []).map((subject) => ({
+  // Public catalogue strictly excludes private/family classes (e.g. Class 5)
+  const visibleSubjects = (subjects ?? []).filter(
+    (s) => s.class_level >= 9 && s.class_level <= 12 && !privateClasses.has(s.class_level),
+  );
+
+  return visibleSubjects.map((subject) => ({
     id: subject.id,
     slug: subject.slug,
     name: subject.name,
@@ -168,7 +179,10 @@ async function loadCatalogFromDb(): Promise<CatalogSubject[]> {
 }
 
 export async function fetchChapterBySlug(slug: string) {
-  const supabase = createPublicClient();
+  const [supabase, privateClasses] = await Promise.all([
+    Promise.resolve(createPublicClient()),
+    getPrivateClasses(),
+  ]);
 
   const { data: chapter } = await supabase
     .from("chapters")
@@ -178,6 +192,10 @@ export async function fetchChapterBySlug(slug: string) {
     .maybeSingle();
 
   if (!chapter) return null;
+  const chapterClass = (chapter.subjects as { class_level?: number } | null)?.class_level;
+  if (typeof chapterClass === "number" && (privateClasses.has(chapterClass) || chapterClass < 9 || chapterClass > 12)) {
+    return null;
+  }
 
   const [{ data: lessons }, { data: allTests }, { data: siblingChapters }] = await Promise.all([
     supabase

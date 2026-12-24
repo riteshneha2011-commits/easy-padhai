@@ -60,7 +60,7 @@ export function useActiveClass() {
   }, [catalogSubjects]);
 
   const allClasses = useMemo(() => {
-    return getAllActiveClasses([...dbClasses, ...customClasses]);
+    return getAllActiveClasses([...dbClasses, ...customClasses]).filter((c) => c >= 9 && c <= 12);
   }, [dbClasses, customClasses]);
 
   const [storedClass, setStoredClass] = useState<number>(() => {
@@ -68,8 +68,9 @@ export function useActiveClass() {
     return DEFAULT_CLASS_LEVEL;
   });
 
-  // Always prefer ?class= in the URL, then the active chapter's class on /learn/$slug
-  const activeClass = urlClass ?? chapterClass ?? storedClass;
+  // Always prefer ?class= in the URL (when in public Class 9–12 range), then chapter's class
+  const publicUrlClass = urlClass && urlClass >= 9 && urlClass <= 12 ? urlClass : null;
+  const activeClass = publicUrlClass ?? (chapterClass && chapterClass >= 9 && chapterClass <= 12 ? chapterClass : null) ?? (storedClass >= 9 && storedClass <= 12 ? storedClass : DEFAULT_CLASS_LEVEL);
 
   // Client-side initialization from localStorage after initial render to prevent SSR hydration mismatch
   useEffect(() => {

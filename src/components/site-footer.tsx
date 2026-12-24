@@ -130,7 +130,7 @@ export function SiteFooter() {
 
         <div className="border-t border-border/60 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <p>{`© ${new Date().getFullYear()} Easy Padhai · Guided by Ritesh Sir, Bhopal.`}</p>
-          <p>Class 9–12 learning + Class 5 EVS Foundation preview.</p>
+          <p>Audio-first learning for Class 9–12 in simple Hinglish.</p>
         </div>
       </div>
     </footer>

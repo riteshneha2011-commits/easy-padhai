@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -162,6 +163,8 @@ function RealtimeSyncBridge() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isFamilyRoute = pathname === "/family" || pathname.startsWith("/family/");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -197,14 +200,14 @@ function RootComponent() {
       <AuthProvider>
         <RealtimeSyncBridge />
         <div className="flex min-h-screen flex-col w-full max-w-[100vw] overflow-x-hidden">
-          <OnboardingGate />
-          <SiteHeader />
-          <InstallPwaBanner />
+          {!isFamilyRoute && <OnboardingGate />}
+          {!isFamilyRoute && <SiteHeader />}
+          {!isFamilyRoute && <InstallPwaBanner />}
           <main className="flex-1 pb-20 md:pb-0 w-full max-w-full min-w-0 overflow-x-hidden">
             {/* Required: nested routes render here. */}
             <Outlet />
           </main>
-          <SiteFooter />
+          {!isFamilyRoute && <SiteFooter />}
         </div>
         <Toaster position="top-center" richColors />
       </AuthProvider>

@@ -32,7 +32,7 @@ import {
   Clock,
   Building2,
 } from "lucide-react";
-import { getCatalog } from "@/lib/content.functions";
+import { getCatalog, getCatalogStats } from "@/lib/content.functions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -52,14 +52,24 @@ import { cn } from "@/lib/utils";
 const catalogQuery = queryOptions({
   queryKey: ["catalog"],
   queryFn: () => getCatalog(),
-  staleTime: 1000 * 60 * 5,
+  staleTime: 60_000,
+});
+
+const catalogStatsQuery = queryOptions({
+  queryKey: ["catalog-stats"],
+  queryFn: () => getCatalogStats(),
+  staleTime: 60_000,
 });
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>) => ({
     class: search.class ? Number(search.class) : undefined,
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(catalogQuery),
+      context.queryClient.ensureQueryData(catalogStatsQuery),
+    ]),
   pendingComponent: RouteLoadingSkeleton,
   head: () => ({
     meta: [
@@ -131,14 +141,12 @@ function subjectSummary(name: string, classNum: number): string {
   if (n.includes("hindi")) {
     return `Aaroh & Vitan chapter summaries, grammar, and board exam guidance.`;
   }
-  if (n.includes("evs")) {
-    return `Class ${classNum} EVS Foundation preview chapters in simple language.`;
-  }
   return `Class ${classNum} ${name} audio lectures, summaries, and practice tests.`;
 }
 
 function Home() {
   const { data: subjects } = useSuspenseQuery(catalogQuery);
+  const { data: catalogStats } = useSuspenseQuery(catalogStatsQuery);
   const { user } = useAuth();
   const navigate = useNavigate();
   const { activeClass, switchClass, allClasses } = useActiveClass();
@@ -161,10 +169,6 @@ function Home() {
 
   const coreClasses = useMemo(
     () => availableClasses.filter((cls) => !isFoundationClass(cls)),
-    [availableClasses],
-  );
-  const foundationClasses = useMemo(
-    () => availableClasses.filter((cls) => isFoundationClass(cls)),
     [availableClasses],
   );
 
@@ -215,19 +219,8 @@ function Home() {
     );
   }, [liveClassSubjects]);
 
-  // Verified live totals from DB (Class 9–12, chapters that actually have published lessons)
-  const liveStats = useMemo(() => {
-    const coreSubs = subjects.filter((s) => !isFoundationClass(s.class_level));
-    const coreChapters = coreSubs.flatMap((s) => s.chapters).filter((c) => c.lessonCount > 0);
-    const totalAudio = coreChapters.reduce(
-      (sum, c) => sum + c.lessons.filter((l) => l.hasAudio).length,
-      0,
-    );
-    return {
-      chapters: coreChapters.length,
-      audios: totalAudio,
-    };
-  }, [subjects]);
+  // Verified live totals from the central server-side stats layer (Class 9–12, public only)
+  const liveStats = catalogStats;
 
   // First real chapter test for the playable sample MCQ CTA
   const firstSampleTestId = useMemo(() => {
@@ -284,7 +277,7 @@ function Home() {
                   <Headphones className="size-3.5" /> Listen anywhere, anytime
                 </p>
                 <p className="text-[11px] text-slate-200 mt-0.5">
-                  Commute · Walking · Bedtime · {liveStats.audios} live audio lectures
+                  Commute · Walking · Bedtime{liveStats ? ` · ${liveStats.audioLectures} audio lectures` : ""}
                 </p>
               </div>
             </div>
@@ -315,16 +308,24 @@ function Home() {
               </Button>
             </div>
 
-            {/* Verified quick facts */}
+            {/* Verified quick facts (database-driven, Class 9–12 public only) */}
             <div className="flex flex-wrap items-center gap-3 sm:gap-5 pt-1 text-xs sm:text-sm font-medium text-muted-foreground w-full">
-              <span className="flex items-center gap-1.5">
-                <BookOpen className="size-4 text-primary shrink-0" />
-                {liveStats.chapters} live chapters (Class 9–12)
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Headphones className="size-4 text-primary shrink-0" />
-                {liveStats.audios} audio lectures
-              </span>
+              {liveStats && (
+                <>
+                  <span className="flex items-center gap-1.5">
+                    <BookOpen className="size-4 text-primary shrink-0" />
+                    {liveStats.liveChapters} live chapters (Class 9–12)
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Headphones className="size-4 text-primary shrink-0" />
+                    {liveStats.audioLectures} audio lectures
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <FileText className="size-4 text-primary shrink-0" />
+                    {liveStats.publishedQuizzes} practice quizzes
+                  </span>
+                </>
+              )}
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 Free · unlimited practice
@@ -595,25 +596,6 @@ function Home() {
                   )}
                 >
                   <span>{classLabel(cls)}</span>
-                  {isSelected && <Check className="size-3 text-primary-foreground shrink-0" />}
-                </button>
-              );
-            })}
-            {foundationClasses.map((cls) => {
-              const isSelected = selectedClass === cls;
-              return (
-                <button
-                  key={cls}
-                  type="button"
-                  onClick={() => handleSelectClass(cls)}
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer border border-dashed",
-                    isSelected
-                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                      : "bg-card/70 text-muted-foreground hover:text-foreground border-border",
-                  )}
-                >
-                  <span>Foundation: Class {cls} EVS</span>
                   {isSelected && <Check className="size-3 text-primary-foreground shrink-0" />}
                 </button>
               );

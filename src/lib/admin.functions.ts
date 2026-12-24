@@ -3,6 +3,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { DraftQuestion } from "./questions-parse";
 import type { ChapterInput, LessonInput, SubjectInput } from "./admin.server";
 
+async function invalidatePublicCaches() {
+  const { invalidateCatalogCache } = await import("./content.server");
+  invalidateCatalogCache();
+}
+
 export const getAdminCatalog = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -17,7 +22,9 @@ export const saveSubject = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const admin = await import("./admin.server");
     await admin.assertStaff(context.supabase, context.userId);
-    return admin.upsertSubject(data);
+    const res = await admin.upsertSubject(data);
+    await invalidatePublicCaches();
+    return res;
   });
 
 export const saveChapter = createServerFn({ method: "POST" })
@@ -26,7 +33,9 @@ export const saveChapter = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const admin = await import("./admin.server");
     await admin.assertStaff(context.supabase, context.userId);
-    return admin.upsertChapter(data);
+    const res = await admin.upsertChapter(data);
+    await invalidatePublicCaches();
+    return res;
   });
 
 export const saveLesson = createServerFn({ method: "POST" })
@@ -35,7 +44,9 @@ export const saveLesson = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const admin = await import("./admin.server");
     await admin.assertStaff(context.supabase, context.userId);
-    return admin.upsertLesson(data);
+    const res = await admin.upsertLesson(data);
+    await invalidatePublicCaches();
+    return res;
   });
 
 export const deleteRow = createServerFn({ method: "POST" })
@@ -53,7 +64,9 @@ export const deleteRow = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const admin = await import("./admin.server");
     await admin.assertStaff(context.supabase, context.userId);
-    return admin.removeRow(data.table, data.id);
+    const res = await admin.removeRow(data.table, data.id);
+    await invalidatePublicCaches();
+    return res;
   });
 
 export const saveTest = createServerFn({ method: "POST" })
@@ -72,7 +85,9 @@ export const saveTest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const admin = await import("./admin.server");
     await admin.assertStaff(context.supabase, context.userId);
-    return admin.upsertTest(data);
+    const res = await admin.upsertTest(data);
+    await invalidatePublicCaches();
+    return res;
   });
 
 export const addQuestions = createServerFn({ method: "POST" })
@@ -81,7 +96,9 @@ export const addQuestions = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const admin = await import("./admin.server");
     await admin.assertStaff(context.supabase, context.userId);
-    return admin.insertQuestions(data.testId, data.questions);
+    const res = await admin.insertQuestions(data.testId, data.questions);
+    await invalidatePublicCaches();
+    return res;
   });
 
 export const saveQuestion = createServerFn({ method: "POST" })
@@ -102,7 +119,9 @@ export const saveQuestion = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const admin = await import("./admin.server");
     await admin.assertStaff(context.supabase, context.userId);
-    return admin.upsertQuestion(data);
+    const res = await admin.upsertQuestion(data);
+    await invalidatePublicCaches();
+    return res;
   });
 
 export const getTestQuestions = createServerFn({ method: "POST" })
@@ -192,6 +211,59 @@ export const getSignedUploadUrlAction = createServerFn({ method: "POST" })
     const admin = await import("./admin.server");
     await admin.assertStaff(context.supabase, context.userId);
     return admin.createAdminSignedUploadUrl(data);
+  });
+
+export const getDataHealthReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await import("./admin.server");
+    await admin.assertStaff(context.supabase, context.userId);
+    const { computeAdminDataHealthReport } = await import("./catalog-stats.server");
+    return computeAdminDataHealthReport();
+  });
+
+export const getFamilyAccessStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await import("./admin.server");
+    await admin.assertAdmin(context.supabase, context.userId);
+    const { getAdminFamilyStatus } = await import("./visibility.server");
+    return getAdminFamilyStatus();
+  });
+
+export const rotateFamilyAccessLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await import("./admin.server");
+    await admin.assertAdmin(context.supabase, context.userId);
+    const { rotateFamilyToken } = await import("./visibility.server");
+    return rotateFamilyToken();
+  });
+
+export const revokeFamilyAccessLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await import("./admin.server");
+    await admin.assertAdmin(context.supabase, context.userId);
+    const { revokeFamilyToken } = await import("./visibility.server");
+    return revokeFamilyToken();
+  });
+
+export const updateClassVisibility = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { classLevel: number; visibility: "public" | "private" }) => {
+    if (!data || typeof data.classLevel !== "number" || !["public", "private"].includes(data.visibility)) {
+      throw new Error("Invalid visibility update");
+    }
+    return data;
+  })
+  .handler(async ({ data, context }) => {
+    const admin = await import("./admin.server");
+    await admin.assertAdmin(context.supabase, context.userId);
+    const { setClassVisibility } = await import("./visibility.server");
+    const res = await setClassVisibility(data.classLevel, data.visibility);
+    await invalidatePublicCaches();
+    return res;
   });
 
 

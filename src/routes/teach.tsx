@@ -21,6 +21,7 @@ import { soundFx } from "@/lib/sound-effects";
 import { TeachCurriculumTab } from "@/components/teach/teach-curriculum-tab";
 import { TeachQuizBuilderTab } from "@/components/teach/teach-quiz-builder-tab";
 import { TeachQuizBankTab } from "@/components/teach/teach-quiz-bank-tab";
+import { TeachHealthTab } from "@/components/teach/teach-health-tab";
 import {
   Dialog,
   DialogContent,
@@ -63,7 +64,7 @@ export const Route = createFileRoute("/teach")({
 });
 
 function TeachRoute() {
-  const { user, isStaff, loading } = useAuth();
+  const { user, isStaff, isAdmin, loading } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -96,6 +97,9 @@ function TeachRoute() {
     await refetchCatalog();
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["admin-catalog"] }),
+      qc.invalidateQueries({ queryKey: ["admin-data-health"] }),
+      qc.invalidateQueries({ queryKey: ["catalog"] }),
+      qc.invalidateQueries({ queryKey: ["catalog-stats"] }),
       qc.invalidateQueries({ queryKey: ["curriculum"] }),
       qc.invalidateQueries({ queryKey: ["chapters"] }),
       qc.invalidateQueries({ queryKey: ["content"] }),
@@ -177,6 +181,9 @@ function TeachRoute() {
           <TabsTrigger value="manage_tests" className="rounded-full text-xs sm:text-sm font-semibold">
             3. All Quizzes &amp; Tests ({data?.tests?.length ?? 0})
           </TabsTrigger>
+          <TabsTrigger value="health" className="rounded-full text-xs sm:text-sm font-semibold">
+            4. Data Health &amp; Family Access
+          </TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Curriculum & Content Hierarchy */}
@@ -234,6 +241,13 @@ function TeachRoute() {
             upsertQuestion={upsertQuestion}
             removeRow={removeRow}
             run={run}
+          />
+        </TabsContent>
+        {/* Tab 4: Data Health & Private Family Access */}
+        <TabsContent value="health" className="space-y-6">
+          <TeachHealthTab
+            isAdmin={isAdmin}
+            availableClassLevels={availableClassLevels}
           />
         </TabsContent>
       </Tabs>
