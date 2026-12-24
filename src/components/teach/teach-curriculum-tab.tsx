@@ -1732,8 +1732,17 @@ export function TeachCurriculumTab({
       </Card>
 
       {/* In-Studio Lesson Preview Dialog */}
-      <Dialog open={Boolean(previewLessonData)} onOpenChange={(open) => !open && setPreviewLessonData(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 pt-0 sm:pt-0">
+      <Dialog open={Boolean(previewLessonData)} onOpenChange={(open) => !open && !quizPreviewTest && setPreviewLessonData(null)}>
+        <DialogContent
+          hideCloseButton
+          className="max-w-3xl max-h-[90vh] flex flex-col overflow-hidden rounded-3xl p-0 gap-0"
+          onEscapeKeyDown={(e) => {
+            if (quizPreviewTest) e.preventDefault();
+          }}
+          onInteractOutside={(e) => {
+            if (quizPreviewTest) e.preventDefault();
+          }}
+        >
           {previewLessonData && (() => {
             const pLesson = previewLessonData.lesson;
             const pChapter = previewLessonData.chapter;
@@ -1759,27 +1768,39 @@ export function TeachCurriculumTab({
               : null;
 
             return (
-              <div className="space-y-6">
-                <DialogHeader className="sticky top-0 z-20 -mx-6 sm:-mx-8 px-6 sm:px-8 py-4 sm:py-5 pr-12 border-b border-border/70 bg-background/95 backdrop-blur-md">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <Badge variant="outline" className="text-xs">
-                      {pSubject?.title || pSubject?.name || "Subject"}
-                    </Badge>
-                    <span className="text-muted-foreground text-xs">/</span>
-                    <Badge variant="secondary" className="text-xs">
-                      {pChapter?.title || "Chapter"}
-                    </Badge>
-                    <Badge variant="default" className="text-xs bg-primary/20 text-primary hover:bg-primary/30">
-                      Order #{pLesson.order_index ?? pLesson.sort_order}
-                    </Badge>
+              <div className="flex flex-col max-h-[90vh] min-h-0">
+                <DialogHeader className="shrink-0 z-30 flex flex-row items-start justify-between gap-3 px-5 sm:px-8 py-4 border-b border-border/70 bg-background/95 backdrop-blur-md space-y-0 text-left">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className="text-xs">
+                        {pSubject?.title || pSubject?.name || "Subject"}
+                      </Badge>
+                      <span className="text-muted-foreground text-xs">/</span>
+                      <Badge variant="secondary" className="text-xs">
+                        {pChapter?.title || "Chapter"}
+                      </Badge>
+                      <Badge variant="default" className="text-xs bg-primary/20 text-primary hover:bg-primary/30">
+                        Order #{pLesson.order_index ?? pLesson.sort_order}
+                      </Badge>
+                    </div>
+                    <DialogTitle className="font-display text-lg sm:text-2xl font-bold pr-2">
+                      {pLesson.title}
+                    </DialogTitle>
+                    <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
+                      Teacher Preview Mode · Isolated preview (does not change student player settings or record attempts).
+                    </DialogDescription>
                   </div>
-                  <DialogTitle className="font-display text-xl sm:text-2xl font-bold">
-                    {pLesson.title}
-                  </DialogTitle>
-                  <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
-                    Teacher Preview Mode · Isolated preview (does not change student player settings or record attempts).
-                  </DialogDescription>
+                  <button
+                    type="button"
+                    aria-label="Close lesson preview"
+                    onClick={() => setPreviewLessonData(null)}
+                    className="shrink-0 grid size-9 place-items-center rounded-full border border-border/80 bg-secondary/70 text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                  >
+                    <X className="size-4" />
+                  </button>
                 </DialogHeader>
+
+                <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 py-5 space-y-6">
 
                 {/* Media Player or clean Chapter Summary Header */}
                 {hasAnyMedia ? (
@@ -1933,8 +1954,10 @@ export function TeachCurriculumTab({
                   )}
                 </div>
 
+                </div>
+
                 {/* Footer Actions */}
-                <DialogFooter className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border/60">
+                <DialogFooter className="shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3 px-5 sm:px-8 py-3.5 border-t border-border/70 bg-background/95">
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
                     <span>Slug:</span>
                     <code className="bg-secondary px-1.5 py-0.5 rounded text-[11px] font-mono text-foreground">
@@ -1982,7 +2005,10 @@ export function TeachCurriculumTab({
           }
         }}
       >
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 pt-0 sm:pt-0">
+        <DialogContent
+          hideCloseButton
+          className="max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-3xl p-0 gap-0 z-[60]"
+        >
           {quizPreviewTest && (() => {
             const total = quizPreviewQuestions.length;
             const currentQ = total > 0 ? quizPreviewQuestions[quizPreviewIndex] : null;
@@ -1990,23 +2016,40 @@ export function TeachCurriculumTab({
             const correctIdx: number = typeof currentQ?.correct_index === "number" ? currentQ.correct_index : -1;
 
             return (
-              <div className="space-y-5">
-                <DialogHeader className="sticky top-0 z-20 -mx-6 sm:-mx-8 px-6 sm:px-8 py-4 pr-12 border-b border-border/70 bg-background/95 backdrop-blur-md">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <Badge className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                      Teacher view — answer shown
-                    </Badge>
-                    <Badge variant={quizPreviewTest.published ? "default" : "secondary"} className="text-[10px]">
-                      {quizPreviewTest.published ? "Published" : "Draft"}
-                    </Badge>
+              <div className="flex flex-col max-h-[90vh] min-h-0">
+                <DialogHeader className="shrink-0 z-30 flex flex-row items-start justify-between gap-3 px-5 sm:px-8 py-4 border-b border-border/70 bg-background/95 backdrop-blur-md space-y-0 text-left">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                        Teacher view — answer shown
+                      </Badge>
+                      <Badge variant={quizPreviewTest.published ? "default" : "secondary"} className="text-[10px]">
+                        {quizPreviewTest.published ? "Published" : "Draft"}
+                      </Badge>
+                    </div>
+                    <DialogTitle className="font-display text-lg sm:text-xl font-bold pr-2">
+                      {quizPreviewTest.title}
+                    </DialogTitle>
+                    <DialogDescription className="text-xs text-muted-foreground">
+                      Read-only preview. Selecting options here does not record attempts, XP, credits, or progress.
+                    </DialogDescription>
                   </div>
-                  <DialogTitle className="font-display text-lg sm:text-xl font-bold">
-                    {quizPreviewTest.title}
-                  </DialogTitle>
-                  <DialogDescription className="text-xs text-muted-foreground">
-                    Read-only preview. Selecting options here does not record attempts, XP, credits, or progress.
-                  </DialogDescription>
+                  <button
+                    type="button"
+                    aria-label="Close quiz preview"
+                    onClick={() => {
+                      setQuizPreviewTest(null);
+                      setQuizPreviewQuestions([]);
+                      setQuizPreviewSelected(null);
+                      setQuizPreviewError(null);
+                    }}
+                    className="shrink-0 grid size-9 place-items-center rounded-full border border-border/80 bg-secondary/70 text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                  >
+                    <X className="size-4" />
+                  </button>
                 </DialogHeader>
+
+                <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 py-5 space-y-4">
 
                 {quizPreviewLoading ? (
                   <div className="py-12 flex flex-col items-center gap-2 text-sm text-muted-foreground">
@@ -2089,34 +2132,37 @@ export function TeachCurriculumTab({
                         </div>
                       </div>
                     )}
+                  </div>
+                )}
+                </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-border/60">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="rounded-full gap-1"
-                        disabled={quizPreviewIndex === 0}
-                        onClick={() => {
-                          setQuizPreviewIndex((i) => Math.max(0, i - 1));
-                          setQuizPreviewSelected(null);
-                        }}
-                      >
-                        <ChevronLeft className="size-4" /> Previous
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="rounded-full gap-1"
-                        disabled={quizPreviewIndex >= total - 1}
-                        onClick={() => {
-                          setQuizPreviewIndex((i) => Math.min(total - 1, i + 1));
-                          setQuizPreviewSelected(null);
-                        }}
-                      >
-                        Next <ChevronRight className="size-4" />
-                      </Button>
-                    </div>
+                {!quizPreviewLoading && !quizPreviewError && currentQ && (
+                  <div className="shrink-0 flex items-center justify-between px-5 sm:px-8 py-3.5 border-t border-border/70 bg-background/95">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full gap-1"
+                      disabled={quizPreviewIndex === 0}
+                      onClick={() => {
+                        setQuizPreviewIndex((i) => Math.max(0, i - 1));
+                        setQuizPreviewSelected(null);
+                      }}
+                    >
+                      <ChevronLeft className="size-4" /> Previous
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="rounded-full gap-1"
+                      disabled={quizPreviewIndex >= total - 1}
+                      onClick={() => {
+                        setQuizPreviewIndex((i) => Math.min(total - 1, i + 1));
+                        setQuizPreviewSelected(null);
+                      }}
+                    >
+                      Next <ChevronRight className="size-4" />
+                    </Button>
                   </div>
                 )}
               </div>
