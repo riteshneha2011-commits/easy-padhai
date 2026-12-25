@@ -32,6 +32,8 @@ import { PodcastModeDialog } from "@/components/podcast-mode-dialog";
 import {
   getPodcastMode,
   setPodcastModeStorage,
+  getAnnounceNext,
+  setAnnounceNextStorage,
   isPodcastPromptDismissed,
   setPodcastPromptDismissed,
 } from "@/lib/podcast";
@@ -181,6 +183,7 @@ function CustomAudioPlayer({
     previewMode ? false : (isPodcastMode ?? getPodcastMode()),
   );
   const effectivePodcastMode = isPodcastMode !== undefined ? isPodcastMode : localPodcastMode;
+  const [announceNext, setAnnounceNext] = useState<boolean>(() => getAnnounceNext());
   const [showPodcastDialog, setShowPodcastDialog] = useState(false);
 
   useEffect(() => {
@@ -662,11 +665,14 @@ function CustomAudioPlayer({
           } catch {}
         }
 
-        toast.info(`Up Next: "${nextTitle}"`, { duration: 3000 });
-
-        soundFx.playTransitionAnnouncement(`Next lecture: ${nextTitle}`, () => {
+        if (announceNext) {
+          toast.info(`Up Next: "${nextTitle}"`, { duration: 2500 });
+          soundFx.playTransitionAnnouncement(nextTitle, () => {
+            onNextTrack();
+          }, false);
+        } else {
           onNextTrack();
-        }, false);
+        }
       } else {
         toast.info("Lesson ended. Tap Next to play the next lecture.", {
           duration: 3500,
@@ -765,7 +771,10 @@ function CustomAudioPlayer({
       isPlayingRef.current = false;
       onActiveChange?.(false);
     } else {
-      // Never auto-open Podcast Mode modal on Play; play immediately.
+      // Prime mobile speechSynthesis inside user gesture so end-of-lecture announcement speaks reliably
+      if (effectivePodcastMode && announceNext) {
+        soundFx.primeSpeech();
+      }
       await startPlayback();
     }
   };
@@ -787,6 +796,9 @@ function CustomAudioPlayer({
     haptics.light();
     const next = !effectivePodcastMode;
     setLocalPodcastMode(next);
+    if (next && announceNext) {
+      soundFx.primeSpeech();
+    }
     if (!previewMode) {
       setPodcastModeStorage(next);
       onTogglePodcastMode?.(next);
@@ -912,6 +924,28 @@ function CustomAudioPlayer({
             <Sparkles className="size-3.5" />
             <span>Podcast: {effectivePodcastMode ? "ON" : "OFF"}</span>
           </button>
+          {effectivePodcastMode && !previewMode && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                const next = !announceNext;
+                setAnnounceNext(next);
+                setAnnounceNextStorage(next);
+                if (next) soundFx.primeSpeech();
+                toast.info(next ? "Announce next lecture: ON" : "Announce next lecture: OFF");
+              }}
+              title="Announce next lecture title between tracks"
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold transition-all shadow-2xs select-none active:scale-95 border",
+                announceNext
+                  ? "bg-primary/10 text-primary border-primary/40"
+                  : "bg-secondary text-muted-foreground border-border hover:text-foreground"
+              )}
+            >
+              <span>Announce: {announceNext ? "ON" : "OFF"}</span>
+            </button>
+          )}
           {!previewMode && (
             <button
               type="button"
