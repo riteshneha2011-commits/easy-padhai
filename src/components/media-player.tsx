@@ -57,6 +57,8 @@ type Props = {
   hasPrevTrack?: boolean;
   nextTrackTitle?: string;
   autoPlay?: boolean;
+  /** Called ~90s before the current lecture ends (in Podcast Mode) to preload next audio. */
+  onPreloadNext?: () => void;
   /** Screen-Free Podcast continuous mode toggle & credits */
   isPodcastMode?: boolean;
   onTogglePodcastMode?: (enabled: boolean) => void;
@@ -131,6 +133,7 @@ function CustomAudioPlayer({
   hasPrevTrack,
   nextTrackTitle,
   autoPlay,
+  onPreloadNext,
   isPodcastMode,
   onTogglePodcastMode,
   userCredits = 0,
@@ -155,6 +158,7 @@ function CustomAudioPlayer({
   hasPrevTrack?: boolean;
   nextTrackTitle?: string;
   autoPlay?: boolean;
+  onPreloadNext?: () => void;
   isPodcastMode?: boolean;
   onTogglePodcastMode?: (enabled: boolean) => void;
   userCredits?: number;
@@ -190,6 +194,11 @@ function CustomAudioPlayer({
 
   const currentTimeRef = useRef(0);
   const isPlayingRef = useRef(false);
+  const hasTriggeredPreloadRef = useRef(false);
+
+  useEffect(() => {
+    hasTriggeredPreloadRef.current = false;
+  }, [src, lessonId]);
 
   // Clean URL without query tokens so Supabase/R2 signature renewals don't reset playback
   const cleanSrc = src.split("?")[0];
@@ -499,6 +508,16 @@ function CustomAudioPlayer({
     currentTimeRef.current = time;
     if (duration > 0 && time / duration >= 0.7) {
       onVerified?.();
+    }
+    if (
+      effectivePodcastMode &&
+      onPreloadNext &&
+      !hasTriggeredPreloadRef.current &&
+      audio.duration > 0 &&
+      audio.duration - time <= 90
+    ) {
+      hasTriggeredPreloadRef.current = true;
+      onPreloadNext();
     }
     if (Math.floor(time) % 5 === 0) {
       try {
@@ -1050,6 +1069,7 @@ function SingleMediaPlayer({
   hasPrevTrack,
   nextTrackTitle,
   autoPlay,
+  onPreloadNext,
   isPodcastMode,
   onTogglePodcastMode,
   userCredits,
@@ -1072,6 +1092,7 @@ function SingleMediaPlayer({
   hasPrevTrack?: boolean;
   nextTrackTitle?: string;
   autoPlay?: boolean;
+  onPreloadNext?: () => void;
   isPodcastMode?: boolean;
   onTogglePodcastMode?: (enabled: boolean) => void;
   userCredits?: number;
@@ -1259,6 +1280,7 @@ function SingleMediaPlayer({
         hasPrevTrack={hasPrevTrack}
         nextTrackTitle={nextTrackTitle}
         autoPlay={autoPlay}
+        onPreloadNext={onPreloadNext}
         isPodcastMode={isPodcastMode}
         onTogglePodcastMode={onTogglePodcastMode}
         userCredits={userCredits}
@@ -1490,6 +1512,7 @@ export function MediaPlayer({
   hasPrevTrack,
   nextTrackTitle,
   autoPlay,
+  onPreloadNext,
   isPodcastMode,
   onTogglePodcastMode,
   userCredits,
@@ -1622,6 +1645,7 @@ export function MediaPlayer({
       hasPrevTrack={hasPrevTrack}
       nextTrackTitle={nextTrackTitle}
       autoPlay={autoPlay}
+      onPreloadNext={onPreloadNext}
       isPodcastMode={isPodcastMode}
       onTogglePodcastMode={onTogglePodcastMode}
       userCredits={userCredits}

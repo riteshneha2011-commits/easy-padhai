@@ -72,6 +72,7 @@ import { cn } from "@/lib/utils";
 import { classLabel, DEFAULT_CLASS_LEVEL } from "@/lib/classes";
 import { Badge } from "@/components/ui/badge";
 import { getPodcastMode, setPodcastModeStorage } from "@/lib/podcast";
+import { warmNextLessonAudio, cancelPodcastPreload } from "@/lib/podcast-preload";
 
 
 
@@ -354,6 +355,7 @@ function ChapterPage() {
 
   const handleSelectLesson = (lessonId: string, continuation = false) => {
     soundFx.cancelAnnouncement();
+    cancelPodcastPreload(lessonId);
     setPlaybackContinuation(continuation);
     setActiveId(lessonId);
     soundFx.playClick();
@@ -1025,6 +1027,7 @@ function ChapterPage() {
                 onPrevLesson={prevLesson ? () => handleSelectLesson(prevLesson.id, true) : undefined}
                 hasNextLesson={Boolean(nextLesson || targetNextChapter)}
                 hasPrevLesson={Boolean(prevLesson)}
+                nextLessonId={nextLesson?.id}
                 autoPlay={isAutoplay || playbackContinuation}
                 isPodcastMode={isPodcastMode}
                 onTogglePodcastMode={handleTogglePodcastMode}
@@ -1234,6 +1237,7 @@ function LessonPanel({
   hasNextLesson,
   hasPrevLesson,
   nextLessonTitle,
+  nextLessonId,
   autoPlay,
   isPodcastMode,
   onTogglePodcastMode,
@@ -1260,6 +1264,7 @@ function LessonPanel({
   hasNextLesson?: boolean;
   hasPrevLesson?: boolean;
   nextLessonTitle?: string;
+  nextLessonId?: string;
   autoPlay?: boolean;
   isPodcastMode?: boolean;
   onTogglePodcastMode?: (enabled: boolean) => void;
@@ -1291,6 +1296,28 @@ function LessonPanel({
       alive = false;
     };
   }, [lesson.id]);
+
+  const handlePreloadNext = useCallback(() => {
+    if (!nextLessonId) return;
+    void queryClient
+      .fetchQuery({
+        queryKey: ["lesson-access", nextLessonId, userId, false],
+        queryFn: () =>
+          userId
+            ? getLessonAccess({ data: { lessonId: nextLessonId } })
+            : getPublicLessonAccess({ data: { lessonId: nextLessonId, isShared: false } }),
+        staleTime: 1000 * 60 * 60,
+      })
+      .then((res) => {
+        const audioUrl = res?.media?.audio;
+        if (audioUrl && !res?.locked) {
+          warmNextLessonAudio(nextLessonId, audioUrl);
+        }
+      })
+      .catch(() => {
+        // Silent — next lecture falls back to normal load on switch
+      });
+  }, [nextLessonId, queryClient, userId]);
 
   const accessQuery = useQuery({
     queryKey: ["lesson-access", lesson.id, userId, isGuestEligible],
@@ -1682,6 +1709,7 @@ function LessonPanel({
             hasPrevTrack={hasPrevLesson}
             nextTrackTitle={nextLessonTitle}
             autoPlay={autoPlay}
+            onPreloadNext={nextLessonId ? handlePreloadNext : undefined}
             isPodcastMode={isPodcastMode}
             onTogglePodcastMode={onTogglePodcastMode}
             userCredits={currentBalance}

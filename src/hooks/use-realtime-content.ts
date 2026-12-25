@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveClass } from "@/hooks/use-active-class";
@@ -18,18 +19,21 @@ const VERSION_CHECK_INTERVAL_MS = 60_000;
  */
 export function useRealtimeContentSync() {
   const qc = useQueryClient();
+  const router = useRouter();
   const { activeClass } = useActiveClass();
   const { user } = useAuth();
   const lastSyncRef = useRef<number>(Date.now());
   const lastVersionRef = useRef<string | null>(null);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
 
-  const invalidateCatalogQueries = () => {
+  const invalidateCatalogQueries = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ["catalog"] });
     void qc.invalidateQueries({ queryKey: ["catalog-stats"] });
     void qc.invalidateQueries({ queryKey: ["chapter"] });
     void qc.invalidateQueries({ queryKey: ["learn"] });
-  };
+    // Re-run active TanStack Router loader (e.g. open /learn/$slug chapter page uses Route.useLoaderData)
+    void router.invalidate();
+  }, [qc, router]);
 
   // 1. Initial Mount Sync
   useEffect(() => {
@@ -48,7 +52,7 @@ export function useRealtimeContentSync() {
       void qc.invalidateQueries({ queryKey: ["my-notifications"] });
     }
     prevUserIdRef.current = currentId;
-  }, [user?.id, qc]);
+  }, [user?.id, qc, invalidateCatalogQueries]);
 
   // 3. Lightweight Catalog Version Check (on mount, focus, and every 60s when visible)
   useEffect(() => {
@@ -101,7 +105,7 @@ export function useRealtimeContentSync() {
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, [qc]);
+  }, [qc, invalidateCatalogQueries]);
 
   // 4. Supabase Realtime WebSocket Subscriptions
   useEffect(() => {
@@ -199,5 +203,5 @@ export function useRealtimeContentSync() {
       void supabase.removeChannel(testsChannel);
       void supabase.removeChannel(notificationsChannel);
     };
-  }, [qc, activeClass]);
+  }, [qc, activeClass, invalidateCatalogQueries]);
 }

@@ -226,6 +226,11 @@ function RootComponent() {
             navigator.serviceWorker.getRegistration().then((reg) => reg?.update().catch(() => {}));
           }
         });
+
+        // Periodic background SW update check every 30 min so long-running PWAs pick up deploys
+        setInterval(() => {
+          navigator.serviceWorker.getRegistration().then((reg) => reg?.update().catch(() => {}));
+        }, 30 * 60 * 1000);
       }
     }
   }, []);

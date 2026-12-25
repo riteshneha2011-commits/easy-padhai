@@ -9,13 +9,17 @@ export const getCatalogStats = createServerFn({ method: "GET" }).handler(async (
 );
 
 export const getCatalogVersion = createServerFn({ method: "GET" }).handler(async () => {
+  const { getCatalogMutationEpoch } = await import("./catalog-stats.server");
   const stats = await fetchPublicCatalogStats();
   if (!stats) return null;
+  const epoch = getCatalogMutationEpoch();
   return {
-    version: `${stats.liveChapters}:${stats.audioLectures}:${stats.publishedQuizzes}:${stats.totalPublishedLessons}`,
+    version: `${epoch}:${stats.liveChapters}:${stats.audioLectures}:${stats.publishedQuizzes}:${stats.totalPublishedLessons}:${stats.summaryLessons}:${stats.emptyPublishedChapters}`,
     liveChapters: stats.liveChapters,
     audioLectures: stats.audioLectures,
     publishedQuizzes: stats.publishedQuizzes,
+    totalPublishedLessons: stats.totalPublishedLessons,
+    summaryLessons: stats.summaryLessons,
     generatedAt: stats.generatedAt,
   };
 });

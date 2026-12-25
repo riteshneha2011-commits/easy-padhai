@@ -41,9 +41,15 @@ export type PublicCatalogStats = {
 const STATS_CACHE_TTL_MS = 60_000;
 let statsCache: { data: PublicCatalogStats; expiresAt: number } | null = null;
 let lastKnownGoodStats: PublicCatalogStats | null = null;
+let catalogMutationEpoch = 0;
 
 export function invalidateCatalogStatsCache() {
+  catalogMutationEpoch += 1;
   statsCache = null;
+}
+
+export function getCatalogMutationEpoch() {
+  return catalogMutationEpoch;
 }
 
 function isRealTest(t: { title?: string | null; description?: string | null; questions?: Array<{ id: string }> }) {
