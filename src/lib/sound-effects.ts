@@ -1,6 +1,21 @@
 // HTML5 Web Audio API synthesizer for instant zero-latency sound effects
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private announcementSeq = 0;
+  private announcementTimer: ReturnType<typeof setTimeout> | null = null;
+
+  cancelAnnouncement() {
+    this.announcementSeq += 1;
+    if (this.announcementTimer) {
+      clearTimeout(this.announcementTimer);
+      this.announcementTimer = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+  }
 
   private getContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -97,6 +112,10 @@ class SoundEngine {
   }
 
   playTransitionAnnouncement(text: string, onDone?: () => void, isChapter = false) {
+    // Always cancel any prior speech/timer immediately so announcements never queue or overlap
+    this.cancelAnnouncement();
+    const seq = this.announcementSeq;
+
     const ctx = this.getContext();
     if (ctx) {
       try {
@@ -135,18 +154,20 @@ class SoundEngine {
       } catch {}
     }
 
-    // Voice announcement via SpeechSynthesis with non-blocking safety timer
+    // Voice announcement via SpeechSynthesis — wait for onend before calling onDone
     let completed = false;
     const finish = () => {
-      if (!completed) {
-        completed = true;
-        onDone?.();
+      if (completed || seq !== this.announcementSeq) return;
+      completed = true;
+      if (this.announcementTimer) {
+        clearTimeout(this.announcementTimer);
+        this.announcementTimer = null;
       }
+      onDone?.();
     };
 
     if (typeof window !== "undefined" && "speechSynthesis" in window && text) {
       try {
-        window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.rate = 1.05;
         utterance.pitch = 1.0;
@@ -155,13 +176,14 @@ class SoundEngine {
         utterance.onerror = finish;
         window.speechSynthesis.speak(utterance);
 
-        // Fallback timer: ensure onDone fires even if speech stalls or screen is locked
-        setTimeout(finish, isChapter ? 2200 : 1600);
+        // Generous safety timeout so speech completes before next audio starts (only fires if onend stalls)
+        const safetyMs = Math.max(isChapter ? 4500 : 4000, Math.min(9000, text.length * 95));
+        this.announcementTimer = setTimeout(finish, safetyMs);
       } catch {
-        setTimeout(finish, isChapter ? 1200 : 700);
+        this.announcementTimer = setTimeout(finish, isChapter ? 1200 : 700);
       }
     } else {
-      setTimeout(finish, isChapter ? 1200 : 700);
+      this.announcementTimer = setTimeout(finish, isChapter ? 1200 : 700);
     }
   }
 

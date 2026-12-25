@@ -1,5 +1,5 @@
-// Easy Padhai Bulletproof Offline Service Worker v12
-const CACHE_NAME = "easy-padhai-v12";
+// Easy Padhai Bulletproof Offline Service Worker v13
+const CACHE_NAME = "easy-padhai-v13";
 const STATIC_ASSETS = [
   "/offline.html",
   "/favicon.png",
@@ -18,7 +18,7 @@ self.addEventListener("install", (event) => {
   );
 });
 
-// Activate: Take immediate control of all open tabs/PWA windows and purge stale caches
+// Activate: Take immediate control of all open tabs/PWA windows, purge stale caches, notify clients
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -29,7 +29,13 @@ self.addEventListener("activate", (event) => {
           }
         })
       );
-    }).then(() => self.clients.claim())
+    }).then(() => self.clients.claim()).then(() => {
+      return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+        for (const client of clients) {
+          client.postMessage({ type: "SW_UPDATED", version: CACHE_NAME });
+        }
+      });
+    })
   );
 });
 
@@ -40,10 +46,13 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // Exclude Supabase, Cloudflare R2, server functions, and dynamic data APIs from SW intercept
+  // Exclude Supabase, Cloudflare R2, server functions, family room, sitemap, and dynamic data APIs from SW intercept
   if (
     url.pathname.startsWith("/_server") ||
     url.pathname.startsWith("/api") ||
+    url.pathname === "/family" ||
+    url.pathname.startsWith("/family/") ||
+    url.pathname === "/sitemap.xml" ||
     url.searchParams.has("_serverFnId") ||
     url.searchParams.has("_data") ||
     url.hostname.includes("supabase.co") ||

@@ -3,38 +3,90 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveClass } from "@/hooks/use-active-class";
+import { useAuth } from "@/hooks/use-auth";
+import { getCatalogVersion } from "@/lib/content.functions";
+
+const VERSION_CHECK_INTERVAL_MS = 60_000;
 
 /**
- * Global Realtime Content & Notification Sync Hook.
- * Automatically synchronizes student client when:
- * 1. An admin uploads, publishes, or updates a lesson or chapter via Supabase Realtime WebSockets.
- * 2. An admin broadcasts an announcement or alert.
- * 3. The learner unlocks their device or returns to the browser tab (visibilitychange / focus).
+ * Global Realtime Content, Version & Notification Sync Hook.
+ * Automatically synchronizes student clients when:
+ * 1. User logs in or logs out (invalidates guest/stale catalog cache immediately).
+ * 2. User returns to the app/tab (focus / visibilitychange).
+ * 3. Lightweight 60s catalog version check detects newly published/updated content.
+ * 4. Supabase Realtime WebSocket receives DB changes on lessons, chapters, subjects, tests, or notifications.
  */
 export function useRealtimeContentSync() {
   const qc = useQueryClient();
   const { activeClass } = useActiveClass();
+  const { user } = useAuth();
   const lastSyncRef = useRef<number>(Date.now());
+  const lastVersionRef = useRef<string | null>(null);
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
 
-  // 1. Initial Mount Sync (Guarantees fresh catalog and notifications whenever app/PWA starts up)
+  const invalidateCatalogQueries = () => {
+    void qc.invalidateQueries({ queryKey: ["catalog"] });
+    void qc.invalidateQueries({ queryKey: ["catalog-stats"] });
+    void qc.invalidateQueries({ queryKey: ["chapter"] });
+    void qc.invalidateQueries({ queryKey: ["learn"] });
+  };
+
+  // 1. Initial Mount Sync
   useEffect(() => {
     if (typeof window === "undefined") return;
     void qc.invalidateQueries({ queryKey: ["catalog"] });
+    void qc.invalidateQueries({ queryKey: ["catalog-stats"] });
     void qc.invalidateQueries({ queryKey: ["my-notifications"] });
   }, [qc]);
 
-  // 2. Window Focus & Tab Visibility Auto-Revalidation
+  // 2. Auth Change Sync (login / logout immediately invalidates guest cache)
+  useEffect(() => {
+    const currentId = user?.id ?? null;
+    if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== currentId) {
+      lastSyncRef.current = Date.now();
+      invalidateCatalogQueries();
+      void qc.invalidateQueries({ queryKey: ["my-notifications"] });
+    }
+    prevUserIdRef.current = currentId;
+  }, [user?.id, qc]);
+
+  // 3. Lightweight Catalog Version Check (on mount, focus, and every 60s when visible)
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let alive = true;
+
+    const checkVersion = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await getCatalogVersion();
+        if (!alive || !res?.version) return;
+        if (lastVersionRef.current && lastVersionRef.current !== res.version) {
+          lastVersionRef.current = res.version;
+          lastSyncRef.current = Date.now();
+          invalidateCatalogQueries();
+          toast.info("New content available — curriculum updated", {
+            duration: 4000,
+          });
+        } else {
+          lastVersionRef.current = res.version;
+        }
+      } catch {
+        // Silent retry on next interval / focus
+      }
+    };
+
+    void checkVersion();
+    const interval = setInterval(() => {
+      void checkVersion();
+    }, VERSION_CHECK_INTERVAL_MS);
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
         const now = Date.now();
-        // Throttle focus revalidation to once every 10 seconds to avoid spamming
         if (now - lastSyncRef.current > 10_000) {
           lastSyncRef.current = now;
-          void qc.invalidateQueries({ queryKey: ["catalog"] });
-          void qc.invalidateQueries({ queryKey: ["chapter"] });
+          void checkVersion();
+          invalidateCatalogQueries();
           void qc.invalidateQueries({ queryKey: ["my-notifications"] });
         }
       }
@@ -44,16 +96,17 @@ export function useRealtimeContentSync() {
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
     return () => {
+      alive = false;
+      clearInterval(interval);
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
   }, [qc]);
 
-  // 2. Supabase Realtime WebSocket Subscriptions
+  // 4. Supabase Realtime WebSocket Subscriptions
   useEffect(() => {
     if (typeof window === "undefined" || !supabase) return;
 
-    // A. Lessons channel: auto-refetch catalog & chapter when lessons are added/updated
     const lessonsChannel = supabase
       .channel("realtime:public:lessons")
       .on(
@@ -61,15 +114,13 @@ export function useRealtimeContentSync() {
         { event: "*", schema: "public", table: "lessons" },
         (payload) => {
           lastSyncRef.current = Date.now();
-          void qc.invalidateQueries({ queryKey: ["catalog"] });
+          invalidateCatalogQueries();
           void qc.invalidateQueries({ queryKey: ["admin-catalog"] });
-          void qc.invalidateQueries({ queryKey: ["chapter"] });
-          void qc.invalidateQueries({ queryKey: ["learn"] });
 
           if (payload.eventType === "INSERT") {
-            const newLesson = payload.new as any;
+            const newLesson = payload.new as { published?: boolean; title?: string } | null;
             if (newLesson && newLesson.published) {
-              toast.info(`🎉 New lecture live: ${newLesson.title}`, {
+              toast.info(`New lecture live: ${newLesson.title}`, {
                 duration: 5000,
                 description: "Curriculum has been updated with the latest content.",
               });
@@ -79,7 +130,6 @@ export function useRealtimeContentSync() {
       )
       .subscribe();
 
-    // B. Chapters channel: auto-refetch when chapters are added/updated
     const chaptersChannel = supabase
       .channel("realtime:public:chapters")
       .on(
@@ -87,15 +137,12 @@ export function useRealtimeContentSync() {
         { event: "*", schema: "public", table: "chapters" },
         () => {
           lastSyncRef.current = Date.now();
-          void qc.invalidateQueries({ queryKey: ["catalog"] });
+          invalidateCatalogQueries();
           void qc.invalidateQueries({ queryKey: ["admin-catalog"] });
-          void qc.invalidateQueries({ queryKey: ["chapter"] });
-          void qc.invalidateQueries({ queryKey: ["learn"] });
         },
       )
       .subscribe();
 
-    // C. Subjects channel: auto-refetch when subjects/classes are added/updated
     const subjectsChannel = supabase
       .channel("realtime:public:subjects")
       .on(
@@ -103,14 +150,25 @@ export function useRealtimeContentSync() {
         { event: "*", schema: "public", table: "subjects" },
         () => {
           lastSyncRef.current = Date.now();
-          void qc.invalidateQueries({ queryKey: ["catalog"] });
+          invalidateCatalogQueries();
           void qc.invalidateQueries({ queryKey: ["admin-catalog"] });
-          void qc.invalidateQueries({ queryKey: ["learn"] });
         },
       )
       .subscribe();
 
-    // D. Notifications channel: live alerts and bell badge updates
+    const testsChannel = supabase
+      .channel("realtime:public:tests")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tests" },
+        () => {
+          lastSyncRef.current = Date.now();
+          invalidateCatalogQueries();
+          void qc.invalidateQueries({ queryKey: ["admin-catalog"] });
+        },
+      )
+      .subscribe();
+
     const notificationsChannel = supabase
       .channel("realtime:public:notifications")
       .on(
@@ -122,12 +180,9 @@ export function useRealtimeContentSync() {
           void qc.invalidateQueries({ queryKey: ["admin-notifications"] });
 
           if (payload.eventType === "INSERT") {
-            const notif = payload.new as any;
-            if (
-              notif &&
-              (!notif.target_class || notif.target_class === activeClass)
-            ) {
-              toast(notif.title || "📢 New Announcement", {
+            const notif = payload.new as { target_class?: number | null; title?: string; message?: string } | null;
+            if (notif && (!notif.target_class || notif.target_class === activeClass)) {
+              toast(notif.title || "New Announcement", {
                 description: notif.message,
                 duration: 6000,
               });
@@ -141,6 +196,7 @@ export function useRealtimeContentSync() {
       void supabase.removeChannel(lessonsChannel);
       void supabase.removeChannel(chaptersChannel);
       void supabase.removeChannel(subjectsChannel);
+      void supabase.removeChannel(testsChannel);
       void supabase.removeChannel(notificationsChannel);
     };
   }, [qc, activeClass]);

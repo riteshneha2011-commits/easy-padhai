@@ -179,16 +179,53 @@ function RootComponent() {
         /* storage disabled */
       }
 
-      // 2. Register Service Worker
+      // 2. Register Service Worker & surface safe non-blocking update banner on new deploy
       if ("serviceWorker" in navigator) {
+        let updateToastShown = false;
+        const promptUpdate = () => {
+          if (updateToastShown) return;
+          updateToastShown = true;
+          import("sonner").then(({ toast }) => {
+            toast.info("Update available", {
+              description: "A newer version of Easy Padhai is ready. Tap to refresh when convenient.",
+              duration: 15000,
+              action: {
+                label: "Refresh",
+                onClick: () => window.location.reload(),
+              },
+            });
+          }).catch(() => {});
+        };
+
+        navigator.serviceWorker.addEventListener("message", (event) => {
+          if (event.data?.type === "SW_UPDATED") {
+            promptUpdate();
+          }
+        });
+
         navigator.serviceWorker
           .register("/sw.js")
           .then((reg) => {
             reg.update().catch(() => {});
+            reg.addEventListener("updatefound", () => {
+              const installing = reg.installing;
+              if (!installing) return;
+              installing.addEventListener("statechange", () => {
+                if (installing.state === "installed" && navigator.serviceWorker.controller) {
+                  promptUpdate();
+                }
+              });
+            });
           })
           .catch((err) => {
             console.warn("ServiceWorker registration failed:", err);
           });
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            navigator.serviceWorker.getRegistration().then((reg) => reg?.update().catch(() => {}));
+          }
+        });
       }
     }
   }, []);

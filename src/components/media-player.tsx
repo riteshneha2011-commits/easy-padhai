@@ -401,12 +401,16 @@ function CustomAudioPlayer({
     });
 
     safeSetHandler("previoustrack", () => {
+      audioRef.current?.pause();
+      soundFx.cancelAnnouncement();
       if (onPrevTrackRef.current) {
         onPrevTrackRef.current();
       }
     });
 
     safeSetHandler("nexttrack", () => {
+      audioRef.current?.pause();
+      soundFx.cancelAnnouncement();
       if (onNextTrackRef.current) {
         onNextTrackRef.current();
       }
@@ -560,6 +564,11 @@ function CustomAudioPlayer({
       return;
     }
 
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    soundFx.cancelAnnouncement();
     setIsPlaying(false);
     isPlayingRef.current = false;
     onActiveChange?.(false);
@@ -614,9 +623,39 @@ function CustomAudioPlayer({
     }
   };
 
+  const stopAndSwitch = useCallback(
+    (cb?: () => void) => {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+      }
+      soundFx.cancelAnnouncement();
+      setIsPlaying(false);
+      isPlayingRef.current = false;
+      onActiveChange?.(false);
+      cb?.();
+    },
+    [onActiveChange],
+  );
+
+  // Stop audio & cancel speech cleanly when component unmounts or source changes
+  useEffect(() => {
+    const audio = audioRef.current;
+    return () => {
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      }
+      soundFx.cancelAnnouncement();
+    };
+  }, [cleanSrc]);
+
   const startPlayback = async () => {
     const audio = audioRef.current;
     if (!audio) return;
+    soundFx.cancelAnnouncement();
     setErrorMsg(null);
     setIsBuffering(true);
 
@@ -881,7 +920,7 @@ function CustomAudioPlayer({
               type="button"
               onClick={() => {
                 haptics.light();
-                onPrevTrack();
+                stopAndSwitch(onPrevTrack);
               }}
               title="Previous lecture"
               className="flex size-9 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-all hover:bg-primary/20 hover:text-primary active:scale-95 text-xs font-bold shrink-0"
@@ -929,7 +968,7 @@ function CustomAudioPlayer({
               type="button"
               onClick={() => {
                 haptics.light();
-                onNextTrack();
+                stopAndSwitch(onNextTrack);
               }}
               title="Next lecture"
               className="flex size-9 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-all hover:bg-primary/20 hover:text-primary active:scale-95 text-xs font-bold shrink-0"

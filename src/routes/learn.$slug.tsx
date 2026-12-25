@@ -353,6 +353,7 @@ function ChapterPage() {
   };
 
   const handleSelectLesson = (lessonId: string, continuation = false) => {
+    soundFx.cancelAnnouncement();
     setPlaybackContinuation(continuation);
     setActiveId(lessonId);
     soundFx.playClick();
