@@ -42,10 +42,31 @@ function AuthPage() {
   const [fullName, setFullName] = useState("");
   const [referralCode, setReferralCode] = useState("");
   const [resetSent, setResetSent] = useState(false);
+  const [isRecovery, setIsRecovery] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
-    if (!loading && user) navigate({ to: "/learn", replace: true });
-  }, [loading, user, navigate]);
+    if (typeof window === "undefined") return;
+    if (
+      window.location.hash.includes("type=recovery") ||
+      new URLSearchParams(window.location.search).get("type") === "recovery"
+    ) {
+      setIsRecovery(true);
+    }
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setIsRecovery(true);
+      }
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!loading && user && !isRecovery) navigate({ to: "/learn", replace: true });
+  }, [loading, user, isRecovery, navigate]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -85,6 +106,27 @@ function AuthPage() {
     if (error) return toast.error(error.message);
     setResetSent(true);
     toast.success("Password reset link sent. Please check your email inbox.");
+  }
+
+  async function handleSaveNewPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Password updated! You can now sign in with your email and password.");
+    setIsRecovery(false);
+    setNewPassword("");
+    setConfirmPassword("");
+    navigate({ to: "/learn", replace: true });
   }
 
   async function signUp(e: React.FormEvent) {
@@ -147,10 +189,48 @@ function AuthPage() {
 
       <Card className="rounded-3xl">
         <CardHeader className="pb-2">
-          <CardTitle className="font-display text-xl">Your account</CardTitle>
-          <CardDescription>Sign in or create a free account in seconds.</CardDescription>
+          <CardTitle className="font-display text-xl">
+            {isRecovery ? "Set a new password" : "Your account"}
+          </CardTitle>
+          <CardDescription>
+            {isRecovery
+              ? "Choose a password so you can sign in anytime using your email and password."
+              : "Sign in or create a free account in seconds."}
+          </CardDescription>
         </CardHeader>
         <CardContent>
+          {isRecovery ? (
+            <form className="space-y-4" onSubmit={handleSaveNewPassword}>
+              <div className="space-y-1.5">
+                <Label htmlFor="new-password">New password</Label>
+                <Input
+                  id="new-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="confirm-password">Confirm password</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </div>
+              <Button type="submit" className="w-full rounded-full" disabled={busy}>
+                {busy ? "Saving…" : "Save new password"}
+              </Button>
+            </form>
+          ) : (
+            <>
           <Button
             variant="outline"
             className="mb-4 w-full rounded-2xl h-11 font-bold text-sm border-border/80 hover:bg-secondary/60 gap-2.5 shadow-xs"
@@ -316,6 +396,8 @@ function AuthPage() {
             </Link>
             . Students under 18 should sign up with a parent&apos;s permission.
           </p>
+            </>
+          )}
         </CardContent>
       </Card>
 

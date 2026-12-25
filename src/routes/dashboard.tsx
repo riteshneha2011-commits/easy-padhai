@@ -21,7 +21,11 @@ import {
   GraduationCap,
   Share2,
   Coins,
+  KeyRound,
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { soundFx } from "@/lib/sound-effects";
 import { haptics } from "@/lib/haptics";
 import { useQueryClient } from "@tanstack/react-query";
@@ -519,6 +523,9 @@ function DashboardPage() {
         </Card>
       </div>
 
+      {/* Account Security: Set / Change Password (for Google & email accounts) */}
+      <SetPasswordCard email={user?.email ?? ""} />
+
       {/* Badges Showcase Modal */}
       <Dialog open={badgesModalOpen} onOpenChange={setBadgesModalOpen}>
         <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto rounded-3xl p-5 sm:p-6">
@@ -722,6 +729,82 @@ function StatCard({
           <p className="font-display text-base sm:text-lg font-bold truncate text-foreground">{value}</p>
           {subtext && <p className="text-[10px] text-primary/80 font-semibold truncate mt-0.5">{subtext}</p>}
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SetPasswordCard({ email }: { email: string }) {
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match.");
+      return;
+    }
+    setSaving(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setSaving(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setNewPassword("");
+    setConfirmPassword("");
+    toast.success("Password saved! You can now sign in with your email and password.");
+  }
+
+  return (
+    <Card className="rounded-3xl border-border/80 shadow-sm min-w-0 overflow-hidden">
+      <CardHeader className="pb-2">
+        <CardTitle className="font-display text-lg flex items-center gap-2">
+          <KeyRound className="size-5 text-primary" />
+          Set or change password
+        </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          {email ? `Signed in as ${email}. ` : ""}
+          Set a password to sign in anytime using email + password without Google.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSave} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+          <div className="space-y-1.5">
+            <Label htmlFor="dash-new-password" className="text-xs">New password</Label>
+            <Input
+              id="dash-new-password"
+              type="password"
+              required
+              minLength={6}
+              autoComplete="new-password"
+              placeholder="Min 6 characters"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="dash-confirm-password" className="text-xs">Confirm password</Label>
+            <Input
+              id="dash-confirm-password"
+              type="password"
+              required
+              minLength={6}
+              autoComplete="new-password"
+              placeholder="Re-enter password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          </div>
+          <Button type="submit" className="rounded-full font-semibold" disabled={saving}>
+            {saving ? "Saving…" : "Save password"}
+          </Button>
+        </form>
       </CardContent>
     </Card>
   );
