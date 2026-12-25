@@ -1,20 +1,39 @@
 /**
  * Lightweight Podcast Mode preloader for seamless next-lecture transitions.
  *
- * Preloads ONLY the single next lecture (not the whole chapter):
- * 1. Resolves the stream URL into memory / React Query cache so "Fetching stream link" is already done.
- * 2. Warms up a single hidden <audio preload="auto"> element (skipped on Data Saver / 2G connections).
- * 3. Cancels/replaces cleanly whenever the user jumps tracks so stale preloads never linger.
+ * Uses an abortable HTTP Range fetch (first 256 KB) instead of a second <audio>
+ * element so it NEVER steals mobile audio focus or MediaSession from the active player.
  */
 
 type PreloadEntry = {
   lessonId: string;
   url: string;
-  audioEl: HTMLAudioElement | null;
+  controller: AbortController | null;
 };
 
 let currentPreload: PreloadEntry | null = null;
-let preloadSeq = 0;
+
+export function isPodcastDebugEnabled(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return (
+      window.localStorage.getItem("ep_podcast_debug") === "1" ||
+      new URLSearchParams(window.location.search).get("podcast_debug") === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function podcastLog(step: string, details?: Record<string, unknown>) {
+  if (!isPodcastDebugEnabled()) return;
+  const ts = new Date().toISOString().slice(11, 23);
+  if (details) {
+    console.log(`[PodcastDebug ${ts}] ${step}`, details);
+  } else {
+    console.log(`[PodcastDebug ${ts}] ${step}`);
+  }
+}
 
 function isSlowOrSaveData(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -25,16 +44,13 @@ function isSlowOrSaveData(): boolean {
 }
 
 export function cancelPodcastPreload(keepLessonId?: string) {
-  preloadSeq += 1;
   if (!currentPreload) return;
   if (keepLessonId && currentPreload.lessonId === keepLessonId) return;
-  if (currentPreload.audioEl) {
+  if (currentPreload.controller) {
     try {
-      currentPreload.audioEl.pause();
-      currentPreload.audioEl.removeAttribute("src");
-      currentPreload.audioEl.load();
+      currentPreload.controller.abort();
     } catch {
-      // ignore cleanup errors
+      // ignore abort errors
     }
   }
   currentPreload = null;
@@ -52,30 +68,32 @@ export function warmNextLessonAudio(lessonId: string, resolvedUrl: string) {
   }
 
   cancelPodcastPreload();
-  const seq = preloadSeq;
 
-  // Respect Data Saver / 2G: keep resolved URL cached, skip aggressive buffering
+  // Respect Data Saver / 2G: cache resolved URL only, skip Range prefetch
   if (isSlowOrSaveData()) {
-    currentPreload = { lessonId, url: resolvedUrl, audioEl: null };
+    podcastLog("preload:url-only-datasaver", { lessonId });
+    currentPreload = { lessonId, url: resolvedUrl, controller: null };
     return;
   }
 
-  try {
-    const audio = new Audio();
-    audio.preload = "auto";
-    audio.muted = true;
-    audio.crossOrigin = "anonymous";
-    audio.src = resolvedUrl.split("?")[0];
-    audio.load();
+  const controller = new AbortController();
+  currentPreload = { lessonId, url: resolvedUrl, controller };
+  podcastLog("preload:range-start", { lessonId });
 
-    if (seq !== preloadSeq) {
-      audio.removeAttribute("src");
-      audio.load();
-      return;
-    }
-
-    currentPreload = { lessonId, url: resolvedUrl, audioEl: audio };
-  } catch {
-    currentPreload = { lessonId, url: resolvedUrl, audioEl: null };
-  }
+  const cleanUrl = resolvedUrl.split("?")[0];
+  void fetch(cleanUrl, {
+    method: "GET",
+    headers: { Range: "bytes=0-262143" },
+    signal: controller.signal,
+    mode: "cors",
+    credentials: "omit",
+  })
+    .then((res) => {
+      podcastLog("preload:range-done", { lessonId, status: res.status });
+    })
+    .catch((err) => {
+      if ((err as Error)?.name !== "AbortError") {
+        podcastLog("preload:range-error", { lessonId, error: (err as Error)?.name });
+      }
+    });
 }

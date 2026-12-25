@@ -1,8 +1,13 @@
+import { podcastLog } from "@/lib/podcast-preload";
+
 // HTML5 Web Audio API synthesizer for instant zero-latency sound effects
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private announcementSeq = 0;
   private announcementTimer: ReturnType<typeof setTimeout> | null = null;
+  private startWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
+  // Strong ref prevents Chrome Android / Safari from garbage-collecting utterances mid-speech
+  private activeUtterance: SpeechSynthesisUtterance | null = null;
 
   cancelAnnouncement() {
     this.announcementSeq += 1;
@@ -10,6 +15,11 @@ class SoundEngine {
       clearTimeout(this.announcementTimer);
       this.announcementTimer = null;
     }
+    if (this.startWatchdogTimer) {
+      clearTimeout(this.startWatchdogTimer);
+      this.startWatchdogTimer = null;
+    }
+    this.activeUtterance = null;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
         window.speechSynthesis.cancel();
@@ -154,36 +164,75 @@ class SoundEngine {
       } catch {}
     }
 
-    // Voice announcement via SpeechSynthesis — wait for onend before calling onDone
+    // Voice announcement via SpeechSynthesis — continuity always beats announcement:
+    // if speech fails to START within 1.5s, skip it and advance immediately.
     let completed = false;
-    const finish = () => {
+    let started = false;
+    const finish = (reason: string) => {
       if (completed || seq !== this.announcementSeq) return;
       completed = true;
       if (this.announcementTimer) {
         clearTimeout(this.announcementTimer);
         this.announcementTimer = null;
       }
+      if (this.startWatchdogTimer) {
+        clearTimeout(this.startWatchdogTimer);
+        this.startWatchdogTimer = null;
+      }
+      this.activeUtterance = null;
+      podcastLog("announcement:finish", { reason, started, text });
       onDone?.();
     };
 
     if (typeof window !== "undefined" && "speechSynthesis" in window && text) {
       try {
+        podcastLog("announcement:speak", { text, isChapter });
+        // iOS Safari can leave speechSynthesis paused after long audio
+        if (window.speechSynthesis.paused) {
+          try {
+            window.speechSynthesis.resume();
+          } catch {}
+        }
+
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.rate = 1.05;
         utterance.pitch = 1.0;
         utterance.lang = "en-US";
-        utterance.onend = finish;
-        utterance.onerror = finish;
+        this.activeUtterance = utterance;
+
+        utterance.onstart = () => {
+          if (seq !== this.announcementSeq) return;
+          started = true;
+          if (this.startWatchdogTimer) {
+            clearTimeout(this.startWatchdogTimer);
+            this.startWatchdogTimer = null;
+          }
+          podcastLog("announcement:onstart", { text });
+          // Cap speech length once started so a hung engine never freezes Podcast Mode
+          const maxMs = Math.max(3000, Math.min(6000, text.length * 80));
+          this.announcementTimer = setTimeout(() => finish("max-duration-timeout"), maxMs);
+        };
+        utterance.onend = () => finish("onend");
+        utterance.onerror = (ev) => finish(`onerror:${ev?.error ?? "unknown"}`);
+
         window.speechSynthesis.speak(utterance);
 
-        // Generous safety timeout so speech completes before next audio starts (only fires if onend stalls)
-        const safetyMs = Math.max(isChapter ? 4500 : 4000, Math.min(9000, text.length * 95));
-        this.announcementTimer = setTimeout(finish, safetyMs);
-      } catch {
-        this.announcementTimer = setTimeout(finish, isChapter ? 1200 : 700);
+        // 1.5s start watchdog: if mobile speechSynthesis silently never starts, skip it and play next!
+        this.startWatchdogTimer = setTimeout(() => {
+          if (!started) {
+            try {
+              window.speechSynthesis.cancel();
+            } catch {}
+            finish("start-watchdog-1500ms");
+          }
+        }, 1500);
+      } catch (err) {
+        podcastLog("announcement:exception", { error: String(err) });
+        this.announcementTimer = setTimeout(() => finish("exception-fallback"), 400);
       }
     } else {
-      this.announcementTimer = setTimeout(finish, isChapter ? 1200 : 700);
+      podcastLog("announcement:unavailable");
+      this.announcementTimer = setTimeout(() => finish("no-speech-api"), 500);
     }
   }
 

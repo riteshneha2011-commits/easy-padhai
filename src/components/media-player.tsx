@@ -26,6 +26,7 @@ import { classifyMedia, PLAYBACK_RATES, parseLessonVideos, type LessonVideo, VID
 import { getOfflineMediaUrl } from "@/lib/offline-storage";
 import { haptics } from "@/lib/haptics";
 import { soundFx } from "@/lib/sound-effects";
+import { podcastLog } from "@/lib/podcast-preload";
 import { cn } from "@/lib/utils";
 import { PodcastModeDialog } from "@/components/podcast-mode-dialog";
 import {
@@ -195,9 +196,11 @@ function CustomAudioPlayer({
   const currentTimeRef = useRef(0);
   const isPlayingRef = useRef(false);
   const hasTriggeredPreloadRef = useRef(false);
+  const endedHandledForSrcRef = useRef<string | null>(null);
 
   useEffect(() => {
     hasTriggeredPreloadRef.current = false;
+    endedHandledForSrcRef.current = null;
   }, [src, lessonId]);
 
   // Clean URL without query tokens so Supabase/R2 signature renewals don't reset playback
@@ -287,42 +290,98 @@ function CustomAudioPlayer({
     });
   };
 
-  // Auto-play trigger for seamless podcast continuation and chapter transitions
+  // Unified auto-play / seamless track-change handler (keeps the SAME unlocked <audio> element!)
   useEffect(() => {
-    if (!autoPlay) return;
-    const audio = audioRef.current;
-    if (!audio || !src) return;
+    if (!cleanSrc) return;
+    const srcChanged = lastCleanSrcRef.current !== cleanSrc;
+    if (srcChanged) {
+      lastCleanSrcRef.current = cleanSrc;
+      setCurrentTime(0);
+      currentTimeRef.current = 0;
+      setErrorMsg(null);
+    }
 
-    const attemptPlay = () => {
-      audio.play().then(() => {
-        setIsPlaying(true);
-        isPlayingRef.current = true;
-        onActiveChange?.(true);
-        if ("mediaSession" in navigator) {
-          navigator.mediaSession.playbackState = "playing";
-        }
-      }).catch((err) => {
-        console.warn("Autoplay was prevented by browser policy:", err);
-      });
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (!autoPlay) {
+      if (srcChanged) {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+      }
+      return;
+    }
+
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    setIsBuffering(true);
+    podcastLog("autoplay:start", { lessonId, srcChanged, readyState: audio.readyState });
+
+    const tryPlay = (attempt: number) => {
+      if (cancelled) return;
+      audio
+        .play()
+        .then(() => {
+          if (cancelled) return;
+          podcastLog("autoplay:resolved", { lessonId, attempt });
+          setIsPlaying(true);
+          isPlayingRef.current = true;
+          setIsBuffering(false);
+          setErrorMsg(null);
+          onActiveChange?.(true);
+          if ("mediaSession" in navigator) {
+            navigator.mediaSession.playbackState = "playing";
+          }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          const errName = (err as Error)?.name || "UnknownError";
+          podcastLog("autoplay:rejected", { lessonId, attempt, errName });
+          if (errName === "AbortError" && attempt < 2) {
+            retryTimer = setTimeout(() => tryPlay(attempt + 1), 350);
+            return;
+          }
+          // Never leave the user in a silent frozen state!
+          setIsPlaying(false);
+          isPlayingRef.current = false;
+          setIsBuffering(false);
+          setErrorMsg(
+            errName === "NotAllowedError"
+              ? "Ready for next lecture — tap Play to continue."
+              : "Could not start next lecture automatically. Tap to retry.",
+          );
+        });
     };
 
-    // If audio is ready, play after short delay; otherwise wait for canplay
-    if (audio.readyState >= 2) {
-      const timer = setTimeout(attemptPlay, 200);
-      return () => clearTimeout(timer);
-    } else {
-      const onCanPlay = () => {
-        attemptPlay();
-        audio.removeEventListener("canplay", onCanPlay);
-      };
-      audio.addEventListener("canplay", onCanPlay);
-      // Also try loading if needed
-      if (audio.readyState === 0) {
-        audio.load();
-      }
-      return () => audio.removeEventListener("canplay", onCanPlay);
+    if (srcChanged) {
+      audio.load();
     }
-  }, [autoPlay, src, onActiveChange]);
+
+    if (audio.readyState >= 2) {
+      tryPlay(1);
+      return () => {
+        cancelled = true;
+        if (retryTimer) clearTimeout(retryTimer);
+      };
+    }
+
+    const onCanPlay = () => {
+      audio.removeEventListener("canplay", onCanPlay);
+      tryPlay(1);
+    };
+    audio.addEventListener("canplay", onCanPlay);
+    // Also attempt immediately on user-unlocked element (mobile browsers often allow it before canplay)
+    if (audio.readyState === 0) {
+      audio.load();
+    }
+    retryTimer = setTimeout(() => tryPlay(1), 600);
+
+    return () => {
+      cancelled = true;
+      audio.removeEventListener("canplay", onCanPlay);
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [cleanSrc, autoPlay, lessonId, onActiveChange]);
 
   // Maintain stable refs for MediaSession track actions to prevent detaching handlers on re-render
   const onNextTrackRef = useRef(onNextTrack);
@@ -435,37 +494,6 @@ function CustomAudioPlayer({
     updateMediaSessionPosition();
   }, [isPlaying, updateMediaSessionPosition]);
 
-  // Handle seamless track-to-track change
-  useEffect(() => {
-    if (!cleanSrc) return;
-    if (lastCleanSrcRef.current === cleanSrc) return;
-    lastCleanSrcRef.current = cleanSrc;
-    setCurrentTime(0);
-    currentTimeRef.current = 0;
-    setErrorMsg(null);
-
-    const audio = audioRef.current;
-    if (audio) {
-      if (autoPlay) {
-        setIsBuffering(true);
-        audio.load();
-        void audio.play().then(() => {
-          setIsPlaying(true);
-          isPlayingRef.current = true;
-          onActiveChange?.(true);
-          if ("mediaSession" in navigator) {
-            navigator.mediaSession.playbackState = "playing";
-          }
-        }).catch((err) => {
-          console.warn("Autoplay continuation:", err);
-        });
-      } else {
-        setIsPlaying(false);
-        isPlayingRef.current = false;
-      }
-    }
-  }, [cleanSrc, autoPlay, onActiveChange]);
-
   const handleLoadedMetadata = () => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -576,12 +604,17 @@ function CustomAudioPlayer({
 
   const handleEnded = () => {
     const audio = audioRef.current;
+    // Guard against duplicate ended events for the same source
+    if (endedHandledForSrcRef.current === cleanSrc) return;
     // Guard against premature ended event (e.g. dropped network connection mid-stream)
     if (audio && duration > 10 && audio.currentTime < duration - 4) {
       console.warn(`Stream closed prematurely at ${audio.currentTime}s of ${duration}s. Auto-recovering...`);
       recoverStream();
       return;
     }
+
+    endedHandledForSrcRef.current = cleanSrc;
+    podcastLog("ended:fired", { lessonId, title, effectivePodcastMode, hasNext: Boolean(onNextTrack) });
 
     if (audio) {
       audio.pause();
@@ -658,7 +691,7 @@ function CustomAudioPlayer({
     [onActiveChange],
   );
 
-  // Stop audio & cancel speech cleanly when component unmounts or source changes
+  // Stop audio & cancel speech ONLY on true component unmount (NEVER on cleanSrc track change!)
   useEffect(() => {
     const audio = audioRef.current;
     return () => {
@@ -669,7 +702,7 @@ function CustomAudioPlayer({
       }
       soundFx.cancelAnnouncement();
     };
-  }, [cleanSrc]);
+  }, []);
 
   const startPlayback = async () => {
     const audio = audioRef.current;
