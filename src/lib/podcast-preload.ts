@@ -1,9 +1,11 @@
 /**
- * Lightweight Podcast Mode preloader for seamless next-lecture transitions.
+ * Lightweight Podcast Mode preloader + live on-screen debug ring buffer.
  *
  * Uses an abortable HTTP Range fetch (first 256 KB) instead of a second <audio>
  * element so it NEVER steals mobile audio focus or MediaSession from the active player.
  */
+
+export const APP_BUILD_ID = "2026.12.25-tts2";
 
 type PreloadEntry = {
   lessonId: string;
@@ -12,6 +14,33 @@ type PreloadEntry = {
 };
 
 let currentPreload: PreloadEntry | null = null;
+
+export type PodcastDebugEvent = {
+  ts: string;
+  step: string;
+  detail: string;
+};
+
+const MAX_DEBUG_EVENTS = 15;
+const debugEvents: PodcastDebugEvent[] = [];
+const debugListeners = new Set<(events: PodcastDebugEvent[]) => void>();
+
+export function getPodcastDebugEvents(): PodcastDebugEvent[] {
+  return [...debugEvents];
+}
+
+export function subscribePodcastDebug(cb: (events: PodcastDebugEvent[]) => void): () => void {
+  debugListeners.add(cb);
+  cb([...debugEvents]);
+  return () => {
+    debugListeners.delete(cb);
+  };
+}
+
+export function clearPodcastDebugEvents() {
+  debugEvents.length = 0;
+  for (const cb of debugListeners) cb([]);
+}
 
 export function isPodcastDebugEnabled(): boolean {
   if (typeof window === "undefined") return false;
@@ -28,6 +57,18 @@ export function isPodcastDebugEnabled(): boolean {
 export function podcastLog(step: string, details?: Record<string, unknown>) {
   if (!isPodcastDebugEnabled()) return;
   const ts = new Date().toISOString().slice(11, 23);
+  const detail = details
+    ? Object.entries(details)
+        .map(([k, v]) => `${k}=${String(v)}`)
+        .join(" ")
+    : "";
+  debugEvents.push({ ts, step, detail });
+  if (debugEvents.length > MAX_DEBUG_EVENTS) {
+    debugEvents.splice(0, debugEvents.length - MAX_DEBUG_EVENTS);
+  }
+  for (const cb of debugListeners) {
+    cb([...debugEvents]);
+  }
   if (details) {
     console.log(`[PodcastDebug ${ts}] ${step}`, details);
   } else {

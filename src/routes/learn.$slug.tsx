@@ -354,7 +354,7 @@ function ChapterPage() {
   };
 
   const handleSelectLesson = (lessonId: string, continuation = false) => {
-    soundFx.cancelAnnouncement();
+    soundFx.cancelAnnouncement("selectLesson");
     cancelPodcastPreload(lessonId);
     setPlaybackContinuation(continuation);
     setActiveId(lessonId);

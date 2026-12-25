@@ -1,5 +1,5 @@
-// Easy Padhai Bulletproof Offline Service Worker v13
-const CACHE_NAME = "easy-padhai-v13";
+// Easy Padhai Bulletproof Offline Service Worker v14
+const CACHE_NAME = "easy-padhai-v14";
 const STATIC_ASSETS = [
   "/offline.html",
   "/favicon.png",

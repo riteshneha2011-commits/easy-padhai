@@ -26,7 +26,14 @@ import { classifyMedia, PLAYBACK_RATES, parseLessonVideos, type LessonVideo, VID
 import { getOfflineMediaUrl } from "@/lib/offline-storage";
 import { haptics } from "@/lib/haptics";
 import { soundFx } from "@/lib/sound-effects";
-import { podcastLog } from "@/lib/podcast-preload";
+import {
+  APP_BUILD_ID,
+  isPodcastDebugEnabled,
+  podcastLog,
+  subscribePodcastDebug,
+  clearPodcastDebugEvents,
+  type PodcastDebugEvent,
+} from "@/lib/podcast-preload";
 import { cn } from "@/lib/utils";
 import { PodcastModeDialog } from "@/components/podcast-mode-dialog";
 import {
@@ -185,6 +192,14 @@ function CustomAudioPlayer({
   const effectivePodcastMode = isPodcastMode !== undefined ? isPodcastMode : localPodcastMode;
   const [announceNext, setAnnounceNext] = useState<boolean>(() => getAnnounceNext());
   const [showPodcastDialog, setShowPodcastDialog] = useState(false);
+  const [debugOpen, setDebugOpen] = useState(false);
+  const [debugEvents, setDebugEvents] = useState<PodcastDebugEvent[]>([]);
+
+  useEffect(() => {
+    if (!isPodcastDebugEnabled()) return;
+    setDebugOpen(true);
+    return subscribePodcastDebug(setDebugEvents);
+  }, []);
 
   useEffect(() => {
     if (isPodcastMode !== undefined) {
@@ -688,7 +703,7 @@ function CustomAudioPlayer({
         audio.pause();
         audio.currentTime = 0;
       }
-      soundFx.cancelAnnouncement();
+      soundFx.cancelAnnouncement("stopAndSwitch");
       setIsPlaying(false);
       isPlayingRef.current = false;
       onActiveChange?.(false);
@@ -706,14 +721,14 @@ function CustomAudioPlayer({
         audio.removeAttribute("src");
         audio.load();
       }
-      soundFx.cancelAnnouncement();
+      soundFx.cancelAnnouncement("unmount");
     };
   }, []);
 
   const startPlayback = async () => {
     const audio = audioRef.current;
     if (!audio) return;
-    soundFx.cancelAnnouncement();
+    soundFx.cancelAnnouncement("startPlayback");
     setErrorMsg(null);
     setIsBuffering(true);
 
@@ -1054,7 +1069,15 @@ function CustomAudioPlayer({
               type="button"
               onClick={() => {
                 haptics.light();
-                stopAndSwitch(onNextTrack);
+                if (effectivePodcastMode && announceNext && nextTrackTitle) {
+                  stopAndSwitch(() => {
+                    soundFx.playTransitionAnnouncement(nextTrackTitle, () => {
+                      onNextTrack();
+                    }, false);
+                  });
+                } else {
+                  stopAndSwitch(onNextTrack);
+                }
               }}
               title="Next lecture"
               className="flex size-9 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-all hover:bg-primary/20 hover:text-primary active:scale-95 text-xs font-bold shrink-0"
@@ -1094,18 +1117,54 @@ function CustomAudioPlayer({
       </div>
 
       {/* AI Voice Disclosure at the point of listening */}
-      <p className="border-t border-border/50 pt-3 text-[11px] leading-relaxed text-muted-foreground">
-        AI-synthesised voice from Ritesh Sir&apos;s notes, reviewed by Ritesh Sir. Spot an error?{" "}
-        <a
-          href={SITE_CONTACT.whatsappUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-        >
-          Report on WhatsApp
-        </a>
-        .
+      <p className="border-t border-border/50 pt-3 text-[11px] leading-relaxed text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+        <span>
+          AI-synthesised voice from Ritesh Sir&apos;s notes, reviewed by Ritesh Sir. Spot an error?{" "}
+          <a
+            href={SITE_CONTACT.whatsappUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+          >
+            Report on WhatsApp
+          </a>
+          .
+        </span>
+        <span className="text-[10px] font-mono text-muted-foreground/70">
+          Build {APP_BUILD_ID}
+        </span>
       </p>
+
+      {/* On-screen Podcast Debug Panel (enabled only with ?podcast_debug=1 or localStorage ep_podcast_debug=1) */}
+      {debugOpen && (
+        <div className="rounded-xl border border-amber-500/40 bg-zinc-950 text-zinc-100 p-3 text-[10px] font-mono space-y-1.5">
+          <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-1">
+            <span className="font-bold text-amber-300">
+              Podcast Debug · {APP_BUILD_ID} · P:{effectivePodcastMode ? "ON" : "OFF"} · A:{announceNext ? "ON" : "OFF"}
+            </span>
+            <button
+              type="button"
+              onClick={clearPodcastDebugEvents}
+              className="rounded bg-zinc-800 px-1.5 py-0.5 text-[9px] text-zinc-200 hover:bg-zinc-700"
+            >
+              Clear
+            </button>
+          </div>
+          {debugEvents.length === 0 ? (
+            <p className="text-zinc-400">Tap Play or finish a lecture to capture events…</p>
+          ) : (
+            <div className="max-h-40 overflow-y-auto space-y-0.5">
+              {debugEvents.map((ev, i) => (
+                <div key={`${ev.ts}-${i}`} className="break-all leading-snug">
+                  <span className="text-zinc-500">{ev.ts}</span>{" "}
+                  <span className="text-emerald-300 font-semibold">{ev.step}</span>
+                  {ev.detail ? <span className="text-zinc-300"> {ev.detail}</span> : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {!previewMode && (
         <PodcastModeDialog

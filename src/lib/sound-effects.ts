@@ -30,7 +30,6 @@ class SoundEngine {
   private activeUtterance: SpeechSynthesisUtterance | null = null;
   private voicesBound = false;
   private cachedVoice: SpeechSynthesisVoice | null = null;
-  private primed = false;
 
   private getContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -52,7 +51,10 @@ class SoundEngine {
     const selectVoice = () => {
       try {
         const voices = window.speechSynthesis.getVoices();
-        if (!voices || voices.length === 0) return;
+        if (!voices || voices.length === 0) {
+          this.cachedVoice = null;
+          return;
+        }
         this.cachedVoice =
           voices.find((v) => /^en-IN$/i.test(v.lang)) ||
           voices.find((v) => /^hi-IN$/i.test(v.lang)) ||
@@ -61,10 +63,10 @@ class SoundEngine {
           voices[0] ||
           null;
         if (this.cachedVoice) {
-          podcastLog("tts:voice-selected", {
+          podcastLog("tts:voice", {
             name: this.cachedVoice.name,
             lang: this.cachedVoice.lang,
-            totalVoices: voices.length,
+            count: voices.length,
           });
         }
       } catch {
@@ -84,34 +86,33 @@ class SoundEngine {
   }
 
   /**
-   * Call inside a user gesture (Play click, toggling Podcast Mode ON) so mobile
-   * Android/iOS TTS engines are warmed and unlocked before the lecture ends.
+   * Warm voices & resume paused TTS engine inside a user gesture without enqueueing
+   * a silent volume=0 utterance (silent utterances can stall Android Chrome's TTS queue).
    */
   primeSpeech() {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      podcastLog("tts:prime", { api: false });
+      return;
+    }
     this.ensureVoicesLoaded();
     try {
-      if (window.speechSynthesis.paused) {
+      const voices = window.speechSynthesis.getVoices();
+      const wasPaused = window.speechSynthesis.paused;
+      if (wasPaused) {
         window.speechSynthesis.resume();
       }
-      if (!this.primed) {
-        this.primed = true;
-        const silent = new SpeechSynthesisUtterance(" ");
-        silent.volume = 0;
-        silent.rate = 2;
-        if (this.cachedVoice) {
-          silent.voice = this.cachedVoice;
-          silent.lang = this.cachedVoice.lang;
-        }
-        window.speechSynthesis.speak(silent);
-        podcastLog("tts:primed");
-      }
-    } catch {
-      // ignore priming errors
+      podcastLog("tts:prime", {
+        voices: voices.length,
+        paused: wasPaused,
+        voice: this.cachedVoice?.name || "none",
+      });
+    } catch (err) {
+      podcastLog("tts:prime-err", { err: String(err) });
     }
   }
 
-  cancelAnnouncement() {
+  cancelAnnouncement(reason = "unspecified") {
+    const hadActive = Boolean(this.activeUtterance || this.startWatchdogTimer || this.announcementTimer);
     this.announcementSeq += 1;
     if (this.announcementTimer) {
       clearTimeout(this.announcementTimer);
@@ -126,6 +127,9 @@ class SoundEngine {
       this.resumeInterval = null;
     }
     this.activeUtterance = null;
+    if (hadActive) {
+      podcastLog("tts:cancel", { reason, seq: this.announcementSeq });
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
         window.speechSynthesis.cancel();
@@ -223,7 +227,7 @@ class SoundEngine {
   }
 
   playTransitionAnnouncement(rawTitle: string, onDone?: () => void, isChapter = false) {
-    this.cancelAnnouncement();
+    this.cancelAnnouncement("before-new-speak");
     const seq = this.announcementSeq;
     const text = formatShortAnnouncement(rawTitle, isChapter);
     const speakRequestedAt = Date.now();
@@ -283,10 +287,13 @@ class SoundEngine {
 
     if (typeof window !== "undefined" && "speechSynthesis" in window && text) {
       try {
-        podcastLog("announcement:speak", {
+        const voicesNow = window.speechSynthesis.getVoices();
+        podcastLog("tts:speak", {
+          seq,
           text,
-          isChapter,
+          voices: voicesNow.length,
           voice: this.cachedVoice?.name || "default",
+          paused: window.speechSynthesis.paused,
         });
 
         if (window.speechSynthesis.paused) {
