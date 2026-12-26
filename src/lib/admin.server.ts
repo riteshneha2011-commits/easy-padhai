@@ -163,10 +163,25 @@ export type LessonInput = {
 export async function upsertLesson(input: LessonInput) {
   const { scheduled_at, notify_students, ...rest } = input;
   const isNew = !rest.id;
-  const enrichedSummary = injectLessonSchedule(rest.summary, scheduled_at);
+
+  const payload: Record<string, unknown> = { ...rest, id: rest.id ?? undefined };
+  // Never overwrite existing summary/duration_seconds metadata with null on partial updates (e.g. publish-only POST)
+  if (!isNew && rest.summary === undefined && scheduled_at === undefined) {
+    delete payload.summary;
+  } else if (!isNew && rest.summary === undefined && scheduled_at !== undefined) {
+    const { data: existing } = await supabaseAdmin
+      .from("lessons")
+      .select("summary")
+      .eq("id", rest.id!)
+      .maybeSingle();
+    payload.summary = injectLessonSchedule(existing?.summary, scheduled_at);
+  } else {
+    payload.summary = injectLessonSchedule(rest.summary, scheduled_at);
+  }
+
   const { data, error } = await supabaseAdmin
     .from("lessons")
-    .upsert({ ...rest, summary: enrichedSummary, id: rest.id ?? undefined })
+    .upsert(payload)
     .select("*")
     .single();
   if (error) throw new Error(error.message);
