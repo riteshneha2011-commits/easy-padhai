@@ -251,6 +251,11 @@ export default {
         return await handleSitemapRequest(request);
       }
 
+      if (url.pathname.startsWith("/api/admin/")) {
+        const { handleAdminUploadApi } = await import("./lib/admin-upload-api.server");
+        return await handleAdminUploadApi(request);
+      }
+
       if (request.method === "GET" && url.pathname.startsWith("/family/audio/")) {
         const lessonId = url.pathname.slice("/family/audio/".length).split("/")[0] || "";
         return await handleFamilyMediaProxy(request, lessonId, "audio");
