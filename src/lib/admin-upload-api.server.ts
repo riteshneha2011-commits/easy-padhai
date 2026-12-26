@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   fetchAdminCatalog,
+  upsertChapter,
   upsertLesson,
   upsertTest,
   insertQuestions,
@@ -142,6 +143,77 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
       const tests = catalog.tests.filter((t) => chapIds.has(t.chapter_id));
 
       return jsonResponse({ ok: true, subjects, chapters, lessons, tests });
+    }
+
+    // 1b. GET /api/admin/quiz-questions?test_id=<uuid>
+    if (request.method === "GET" && path === "/api/admin/quiz-questions") {
+      const testId = url.searchParams.get("test_id")?.trim() || "";
+      if (!UUID_RE.test(testId)) {
+        return jsonResponse({ ok: false, error: "Valid test_id (UUID) is required." }, 400);
+      }
+      const { data: rows, error } = await supabaseAdmin
+        .from("questions")
+        .select("id, prompt, options, correct_index, explanation, topic, difficulty, order_index")
+        .eq("test_id", testId)
+        .order("order_index", { ascending: true });
+      if (error) throw new Error(error.message);
+      const questions = (rows ?? []).map((r) => ({
+        id: r.id,
+        prompt: r.prompt,
+        options: r.options,
+        correctIndex: r.correct_index,
+        explanation: r.explanation ?? "",
+        topic: r.topic ?? "",
+        difficulty: r.difficulty ?? "medium",
+        order_index: r.order_index,
+      }));
+      return jsonResponse({ ok: true, test_id: testId, questions });
+    }
+
+    // 1c. POST /api/admin/chapters -> create/update chapter shell (idempotent on subject_id + slug)
+    if (request.method === "POST" && path === "/api/admin/chapters") {
+      const body = await readJsonBody(request);
+      if (!body) return jsonResponse({ ok: false, error: "Invalid JSON body." }, 400);
+
+      const id = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : undefined;
+      const subjectId = typeof body.subject_id === "string" ? body.subject_id.trim() : "";
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+      const orderIndex =
+        typeof body.order_index === "number" && Number.isInteger(body.order_index)
+          ? body.order_index
+          : undefined;
+
+      if (!UUID_RE.test(subjectId)) {
+        return jsonResponse({ ok: false, error: "Valid subject_id (UUID) is required." }, 400);
+      }
+      if (!title || !slug) {
+        return jsonResponse({ ok: false, error: "title and slug are required." }, 400);
+      }
+
+      if (!id) {
+        const { data: existing } = await supabaseAdmin
+          .from("chapters")
+          .select("*")
+          .eq("subject_id", subjectId)
+          .eq("slug", slug)
+          .maybeSingle();
+        if (existing) {
+          return jsonResponse({ ok: true, deduplicated: true, chapter: existing }, 200);
+        }
+      }
+
+      const chapter = await upsertChapter({
+        id,
+        subject_id: subjectId,
+        title,
+        slug,
+        description: typeof body.description === "string" ? body.description.trim() : undefined,
+        order_index: orderIndex,
+        published: typeof body.published === "boolean" ? body.published : true,
+      });
+      invalidateCatalogCache();
+      return jsonResponse({ ok: true, chapter }, id ? 200 : 201);
     }
 
     // 2. POST /api/admin/upload-url -> presigned R2/Storage PUT URL
