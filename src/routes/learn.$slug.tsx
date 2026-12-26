@@ -83,6 +83,7 @@ type Lesson = {
   kind: string;
   summary: string | null;
   duration_minutes: number | null;
+  duration_seconds?: number | null;
   order_index: number;
   hasAudio: boolean;
   hasVideo: boolean;
@@ -1715,6 +1716,7 @@ function LessonPanel({
             userCredits={currentBalance}
             signedIn={signedIn}
             durationMinutes={lesson.duration_minutes}
+            durationSeconds={lesson.duration_seconds ?? null}
             onShare={() => setShareOpen(true)}
           />
         );

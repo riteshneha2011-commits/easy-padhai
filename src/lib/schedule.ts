@@ -9,6 +9,27 @@
  */
 
 const SCHEDULE_TAG_REGEX = /^<!--SCHEDULED:([^\n>]+)-->\r?\n?/;
+const DURATION_SECONDS_TAG_REGEX = /<!--DURATION_SECONDS:(\d+)-->\r?\n?/;
+
+export function parseLessonDurationSeconds(summary: string | null | undefined): number | null {
+  if (!summary || typeof summary !== "string") return null;
+  const match = summary.match(DURATION_SECONDS_TAG_REGEX);
+  if (!match?.[1]) return null;
+  const n = Number(match[1]);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+export function injectLessonDurationSeconds(
+  summary: string | null | undefined,
+  durationSeconds: number | null | undefined,
+): string | null {
+  const cleaned = (summary ?? "").replace(DURATION_SECONDS_TAG_REGEX, "");
+  if (!durationSeconds || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    return cleaned.trim() ? cleaned : null;
+  }
+  const tag = `<!--DURATION_SECONDS:${Math.round(durationSeconds)}-->`;
+  return cleaned.trim() ? `${cleaned.trim()}\n${tag}` : tag;
+}
 
 export interface ParsedSchedule {
   scheduledAt: string | null;
@@ -94,15 +115,19 @@ export function parseLessonSchedule(summary: string | null | undefined): ParsedS
     return { scheduledAt: null, cleanSummary: summary ?? null, isScheduled: false };
   }
 
-  const match = summary.match(SCHEDULE_TAG_REGEX);
+  const withoutDuration = summary.replace(DURATION_SECONDS_TAG_REGEX, "").trim();
+  const match = withoutDuration.match(SCHEDULE_TAG_REGEX);
   if (match && match[1]) {
     const scheduledAt = match[1].trim();
-    const cleanSummary = summary.replace(SCHEDULE_TAG_REGEX, "").trim();
-    const isScheduled = isScheduleInFuture(scheduledAt);
-    return { scheduledAt, cleanSummary: cleanSummary || null, isScheduled };
+    const cleanSummary = withoutDuration.replace(SCHEDULE_TAG_REGEX, "").trim();
+    return {
+      scheduledAt,
+      cleanSummary: cleanSummary || null,
+      isScheduled: isScheduleInFuture(scheduledAt),
+    };
   }
 
-  return { scheduledAt: null, cleanSummary: summary, isScheduled: false };
+  return { scheduledAt: null, cleanSummary: withoutDuration || null, isScheduled: false };
 }
 
 /**

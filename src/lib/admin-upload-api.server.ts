@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   fetchAdminCatalog,
   upsertLesson,
@@ -7,6 +8,7 @@ import {
   createAdminSignedUploadUrl,
 } from "./admin.server";
 import { invalidateCatalogCache } from "./content.server";
+import { injectLessonDurationSeconds, parseLessonDurationSeconds } from "./schedule";
 import type { DraftQuestion } from "./questions-parse";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,6 +62,39 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown> |
   }
 }
 
+/**
+ * Safely replaces all questions for a quiz (never appends).
+ * Saves a snapshot of existing rows first and restores them if the insert fails.
+ */
+async function replaceQuizQuestions(testId: string, questions: DraftQuestion[]): Promise<number> {
+  const { data: prevRows, error: readErr } = await supabaseAdmin
+    .from("questions")
+    .select("prompt, options, correct_index, explanation, topic, difficulty, order_index")
+    .eq("test_id", testId)
+    .order("order_index");
+
+  if (readErr) throw new Error(readErr.message);
+
+  const { error: delErr } = await supabaseAdmin
+    .from("questions")
+    .delete()
+    .eq("test_id", testId);
+
+  if (delErr) throw new Error(delErr.message);
+
+  try {
+    const res = await insertQuestions(testId, questions);
+    return res.inserted;
+  } catch (insertErr) {
+    if (prevRows && prevRows.length > 0) {
+      await supabaseAdmin
+        .from("questions")
+        .insert(prevRows.map((r) => ({ ...r, test_id: testId })));
+    }
+    throw insertErr;
+  }
+}
+
 export async function handleAdminUploadApi(request: Request): Promise<Response> {
   const authError = checkBearerAuth(request);
   if (authError) return authError;
@@ -98,7 +133,12 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
         );
       }
       const chapIds = new Set(chapters.map((c) => c.id));
-      const lessons = catalog.lessons.filter((l) => chapIds.has(l.chapter_id));
+      const lessons = catalog.lessons
+        .filter((l) => chapIds.has(l.chapter_id))
+        .map((l) => ({
+          ...l,
+          duration_seconds: parseLessonDurationSeconds(l.summary),
+        }));
       const tests = catalog.tests.filter((t) => chapIds.has(t.chapter_id));
 
       return jsonResponse({ ok: true, subjects, chapters, lessons, tests });
@@ -134,7 +174,7 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
       return jsonResponse({ ok: true, ...signed });
     }
 
-    // 3. POST /api/admin/lessons -> create/update lesson (draft by default)
+    // 3. POST /api/admin/lessons -> create/update lesson (idempotent on chapter_id + order_index; draft by default)
     if (request.method === "POST" && path === "/api/admin/lessons") {
       const body = await readJsonBody(request);
       if (!body) return jsonResponse({ ok: false, error: "Invalid JSON body." }, 400);
@@ -142,12 +182,53 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
       const id = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : undefined;
       const chapterId = typeof body.chapter_id === "string" ? body.chapter_id.trim() : "";
       const title = typeof body.title === "string" ? body.title.trim() : "";
+      const orderIndex =
+        typeof body.order_index === "number" && Number.isInteger(body.order_index)
+          ? body.order_index
+          : undefined;
+
       if (!UUID_RE.test(chapterId)) {
         return jsonResponse({ ok: false, error: "Valid chapter_id (UUID) is required." }, 400);
       }
       if (!title) {
         return jsonResponse({ ok: false, error: "title is required." }, 400);
       }
+
+      // Idempotency guard: if no id supplied and chapter_id + order_index already exist, return existing row
+      if (!id && orderIndex !== undefined) {
+        const { data: existing } = await supabaseAdmin
+          .from("lessons")
+          .select("*")
+          .eq("chapter_id", chapterId)
+          .eq("order_index", orderIndex)
+          .maybeSingle();
+
+        if (existing) {
+          return jsonResponse({ ok: true, deduplicated: true, lesson: existing }, 200);
+        }
+      }
+
+      // Support exact duration_seconds OR decimal duration_minutes (e.g. 22.6 -> 1356s)
+      let durationSeconds: number | null = null;
+      if (typeof body.duration_seconds === "number" && Number.isFinite(body.duration_seconds) && body.duration_seconds > 0) {
+        durationSeconds = Math.round(body.duration_seconds);
+      } else if (typeof body.duration_minutes === "number" && Number.isFinite(body.duration_minutes) && body.duration_minutes > 0) {
+        durationSeconds = Math.round(body.duration_minutes * 60);
+      }
+
+      let baseSummary = typeof body.summary === "string" ? body.summary : undefined;
+      if (id && baseSummary === undefined && durationSeconds !== null) {
+        const { data: cur } = await supabaseAdmin
+          .from("lessons")
+          .select("summary")
+          .eq("id", id)
+          .maybeSingle();
+        baseSummary = cur?.summary ?? "";
+      }
+      const enrichedSummary =
+        durationSeconds !== null
+          ? injectLessonDurationSeconds(baseSummary, durationSeconds)
+          : baseSummary;
 
       const lesson = await upsertLesson({
         id,
@@ -157,15 +238,12 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
         audio_url: typeof body.audio_url === "string" ? body.audio_url.trim() || null : undefined,
         video_url: typeof body.video_url === "string" ? body.video_url.trim() || null : undefined,
         pdf_url: typeof body.pdf_url === "string" ? body.pdf_url.trim() || null : undefined,
-        summary: typeof body.summary === "string" ? body.summary : undefined,
+        summary: enrichedSummary,
         duration_minutes:
-          typeof body.duration_minutes === "number" && Number.isFinite(body.duration_minutes)
-            ? Math.max(1, Math.round(body.duration_minutes))
+          durationSeconds !== null
+            ? Math.max(1, Math.round(durationSeconds / 60))
             : undefined,
-        order_index:
-          typeof body.order_index === "number" && Number.isInteger(body.order_index)
-            ? body.order_index
-            : undefined,
+        order_index: orderIndex,
         // Safe default: draft unless caller explicitly passes published: true
         published: typeof body.published === "boolean" ? body.published : false,
         scheduled_at: typeof body.scheduled_at === "string" ? body.scheduled_at : undefined,
@@ -174,10 +252,19 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
       });
 
       invalidateCatalogCache();
-      return jsonResponse({ ok: true, lesson }, id ? 200 : 201);
+      return jsonResponse(
+        {
+          ok: true,
+          lesson: {
+            ...lesson,
+            duration_seconds: parseLessonDurationSeconds(lesson.summary) ?? durationSeconds,
+          },
+        },
+        id ? 200 : 201,
+      );
     }
 
-    // 4. POST /api/admin/quizzes -> create/update quiz + optional questions batch
+    // 4. POST /api/admin/quizzes -> create/update quiz (replaces questions on update; idempotent per lesson_id)
     if (request.method === "POST" && path === "/api/admin/quizzes") {
       const body = await readJsonBody(request);
       if (!body) return jsonResponse({ ok: false, error: "Invalid JSON body." }, 400);
@@ -197,47 +284,87 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
         return jsonResponse({ ok: false, error: "title is required." }, 400);
       }
 
-      const rawQuestions = Array.isArray(body.questions) ? body.questions : [];
-      const parsedQuestions: DraftQuestion[] = [];
-      for (const q of rawQuestions) {
-        if (!q || typeof q !== "object") continue;
-        const item = q as Record<string, unknown>;
-        const prompt = typeof item.prompt === "string" ? item.prompt.trim() : "";
-        const options = Array.isArray(item.options)
-          ? item.options.map((o) => String(o ?? "").trim()).filter(Boolean)
-          : [];
-        const rawCorrect =
-          typeof item.correctIndex === "number"
-            ? item.correctIndex
-            : typeof item.correct_index === "number"
-            ? item.correct_index
-            : -1;
-        if (!prompt || options.length < 2 || rawCorrect < 0 || rawCorrect >= options.length) {
+      // Idempotency guard: if no id supplied and a quiz for this lesson_id already exists, return it
+      if (!id && lessonId) {
+        const { data: existingTests } = await supabaseAdmin
+          .from("tests")
+          .select("*, questions(id)")
+          .eq("chapter_id", chapterId)
+          .ilike("description", `lesson:${lessonId}%`);
+
+        if (existingTests && existingTests.length > 0) {
           return jsonResponse(
             {
-              ok: false,
-              error:
-                "Each question requires prompt, at least 2 options, and a valid correctIndex (0-based).",
+              ok: true,
+              deduplicated: true,
+              test: existingTests[0],
+              insertedQuestions: 0,
             },
-            400,
+            200,
           );
         }
-        parsedQuestions.push({
-          prompt,
-          options,
-          correctIndex: rawCorrect,
-          explanation: typeof item.explanation === "string" ? item.explanation : "",
-          topic: typeof item.topic === "string" ? item.topic : "",
-          difficulty: typeof item.difficulty === "string" ? item.difficulty : "medium",
-        });
+      }
+
+      const hasQuestionsField = Array.isArray(body.questions);
+      const parsedQuestions: DraftQuestion[] = [];
+      if (hasQuestionsField) {
+        for (const q of body.questions as unknown[]) {
+          if (!q || typeof q !== "object") continue;
+          const item = q as Record<string, unknown>;
+          const prompt = typeof item.prompt === "string" ? item.prompt.trim() : "";
+          const options = Array.isArray(item.options)
+            ? item.options.map((o) => String(o ?? "").trim()).filter(Boolean)
+            : [];
+          const rawCorrect =
+            typeof item.correctIndex === "number"
+              ? item.correctIndex
+              : typeof item.correct_index === "number"
+              ? item.correct_index
+              : -1;
+          if (!prompt || options.length < 2 || rawCorrect < 0 || rawCorrect >= options.length) {
+            return jsonResponse(
+              {
+                ok: false,
+                error:
+                  "Each question requires prompt, at least 2 options, and a valid correctIndex (0-based).",
+              },
+              400,
+            );
+          }
+          parsedQuestions.push({
+            prompt,
+            options,
+            correctIndex: rawCorrect,
+            explanation: typeof item.explanation === "string" ? item.explanation : "",
+            topic: typeof item.topic === "string" ? item.topic : "",
+            difficulty: typeof item.difficulty === "string" ? item.difficulty : "medium",
+          });
+        }
+      }
+
+      // Preserve existing description (e.g. lesson:<id>) when publishing by id without re-sending lesson_id
+      let effectiveLessonId = lessonId;
+      let effectiveDescription = typeof body.description === "string" ? body.description : null;
+      if (id && !lessonId && effectiveDescription === null) {
+        const { data: existingTest } = await supabaseAdmin
+          .from("tests")
+          .select("description")
+          .eq("id", id)
+          .maybeSingle();
+        if (existingTest?.description) {
+          effectiveDescription = existingTest.description;
+          if (effectiveDescription.startsWith("lesson:")) {
+            effectiveLessonId = null; // keep exact existing description untouched
+          }
+        }
       }
 
       const test = await upsertTest({
         id,
         chapter_id: chapterId,
-        lesson_id: lessonId,
+        lesson_id: effectiveLessonId,
         title,
-        description: typeof body.description === "string" ? body.description : null,
+        description: effectiveDescription,
         duration_minutes:
           typeof body.duration_minutes === "number" && Number.isFinite(body.duration_minutes)
             ? Math.max(1, Math.round(body.duration_minutes))
@@ -246,10 +373,15 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
         published: typeof body.published === "boolean" ? body.published : false,
       });
 
+      // Replace (never append!) when `questions` is provided; keep existing intact when omitted
       let insertedQuestions = 0;
-      if (parsedQuestions.length > 0) {
-        const res = await insertQuestions(test.id, parsedQuestions);
-        insertedQuestions = res.inserted;
+      if (hasQuestionsField) {
+        if (id) {
+          insertedQuestions = await replaceQuizQuestions(test.id, parsedQuestions);
+        } else if (parsedQuestions.length > 0) {
+          const res = await insertQuestions(test.id, parsedQuestions);
+          insertedQuestions = res.inserted;
+        }
       }
 
       invalidateCatalogCache();

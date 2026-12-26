@@ -75,6 +75,7 @@ type Props = {
   userCredits?: number;
   signedIn?: boolean;
   durationMinutes?: number | null;
+  durationSeconds?: number | null;
   onShare?: () => void;
   /** Isolated teacher preview mode: loads metadata immediately, hides guest copy, never writes student prefs. */
   previewMode?: boolean;
@@ -149,6 +150,7 @@ function CustomAudioPlayer({
   userCredits = 0,
   signedIn = false,
   durationMinutes = null,
+  durationSeconds = null,
   isLoadingUrl = false,
   onShare,
   previewMode = false,
@@ -174,6 +176,7 @@ function CustomAudioPlayer({
   userCredits?: number;
   signedIn?: boolean;
   durationMinutes?: number | null;
+  durationSeconds?: number | null;
   isLoadingUrl?: boolean;
   onShare?: () => void;
   previewMode?: boolean;
@@ -1006,6 +1009,8 @@ function CustomAudioPlayer({
           <span>
             {duration > 0
               ? formatTime(duration)
+              : durationSeconds && durationSeconds > 0
+              ? formatTime(durationSeconds)
               : durationMinutes && durationMinutes > 0
               ? `~${durationMinutes} min`
               : "00:00"}
@@ -1201,6 +1206,7 @@ function SingleMediaPlayer({
   userCredits,
   signedIn,
   durationMinutes,
+  durationSeconds,
   onShare,
   previewMode = false,
 }: {
@@ -1224,6 +1230,7 @@ function SingleMediaPlayer({
   userCredits?: number;
   signedIn?: boolean;
   durationMinutes?: number | null;
+  durationSeconds?: number | null;
   onShare?: () => void;
   previewMode?: boolean;
 }) {
@@ -1412,6 +1419,7 @@ function SingleMediaPlayer({
         userCredits={userCredits}
         signedIn={signedIn}
         durationMinutes={durationMinutes}
+        durationSeconds={durationSeconds}
         onShare={onShare}
         previewMode={previewMode}
       />
@@ -1644,6 +1652,7 @@ export function MediaPlayer({
   userCredits,
   signedIn,
   durationMinutes,
+  durationSeconds,
   onShare,
   previewMode = false,
 }: Props) {
@@ -1777,6 +1786,7 @@ export function MediaPlayer({
       userCredits={userCredits}
       signedIn={signedIn}
       durationMinutes={durationMinutes}
+      durationSeconds={durationSeconds}
       onShare={onShare}
       previewMode={previewMode}
     />

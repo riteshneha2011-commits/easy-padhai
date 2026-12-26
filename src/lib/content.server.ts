@@ -1,5 +1,5 @@
 import { createPublicClient } from "./db.server";
-import { parseLessonSchedule } from "./schedule";
+import { parseLessonSchedule, parseLessonDurationSeconds } from "./schedule";
 import { getPrivateClasses } from "./visibility.server";
 import { invalidateCatalogStatsCache } from "./catalog-stats.server";
 
@@ -135,6 +135,7 @@ async function loadCatalogFromDb(): Promise<CatalogSubject[]> {
               order_index: l.order_index ?? 0,
               kind: l.kind ?? "concept",
               duration_minutes: l.duration_minutes ?? null,
+              duration_seconds: parseLessonDurationSeconds(l.summary),
               hasAudio: Boolean(l.audio_url),
               hasVideo: Boolean(l.video_url),
               hasPdf: Boolean(l.pdf_url),
@@ -262,6 +263,7 @@ export async function fetchChapterBySlug(slug: string) {
     return {
       ...rest,
       summary: sched.cleanSummary,
+      duration_seconds: parseLessonDurationSeconds(rest.summary),
       scheduled_at: sched.scheduledAt,
       isScheduled: sched.isScheduled,
       hasAudio: Boolean(audio_url),
