@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   fetchAdminCatalog,
+  upsertSubject,
   upsertChapter,
   upsertLesson,
   upsertTest,
@@ -168,6 +169,55 @@ export async function handleAdminUploadApi(request: Request): Promise<Response> 
         order_index: r.order_index,
       }));
       return jsonResponse({ ok: true, test_id: testId, questions });
+    }
+
+    // 1b. POST /api/admin/subjects -> create/update subject shell (idempotent on slug)
+    if (request.method === "POST" && path === "/api/admin/subjects") {
+      const body = await readJsonBody(request);
+      if (!body) return jsonResponse({ ok: false, error: "Invalid JSON body." }, 400);
+
+      const id = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : undefined;
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+      const classLevel =
+        typeof body.class_level === "number" && Number.isInteger(body.class_level)
+          ? body.class_level
+          : undefined;
+      const orderIndex =
+        typeof body.order_index === "number" && Number.isInteger(body.order_index)
+          ? body.order_index
+          : undefined;
+
+      if (!name || !slug) {
+        return jsonResponse({ ok: false, error: "name and slug are required." }, 400);
+      }
+      if (classLevel !== undefined && (classLevel < 1 || classLevel > 12)) {
+        return jsonResponse({ ok: false, error: "class_level must be between 1 and 12." }, 400);
+      }
+
+      if (!id) {
+        const { data: existing } = await supabaseAdmin
+          .from("subjects")
+          .select("*")
+          .eq("slug", slug)
+          .maybeSingle();
+        if (existing) {
+          return jsonResponse({ ok: true, deduplicated: true, subject: existing }, 200);
+        }
+      }
+
+      const subject = await upsertSubject({
+        id,
+        name,
+        slug,
+        class_level: classLevel,
+        description: typeof body.description === "string" ? body.description.trim() : undefined,
+        accent: typeof body.accent === "string" ? body.accent.trim() : undefined,
+        order_index: orderIndex,
+        published: typeof body.published === "boolean" ? body.published : true,
+      });
+      invalidateCatalogCache();
+      return jsonResponse({ ok: true, subject }, id ? 200 : 201);
     }
 
     // 1c. POST /api/admin/chapters -> create/update chapter shell (idempotent on subject_id + slug)
