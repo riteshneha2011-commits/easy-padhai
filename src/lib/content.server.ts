@@ -94,13 +94,6 @@ async function loadCatalogFromDb(): Promise<CatalogSubject[]> {
     getPrivateClasses(),
   ]);
 
-function hasTestQuestions(questions?: Array<{ id?: string; count?: number }>): boolean {
-  if (!Array.isArray(questions) || questions.length === 0) return false;
-  const first = questions[0];
-  if (first && typeof first.count === "number") return first.count > 0;
-  return true;
-}
-
 async function fetchAllPublicRows<T>(
   label: string,
   buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
@@ -141,10 +134,12 @@ async function fetchAllPublicRows<T>(
           .order("id")
           .range(from, to),
       ),
+      // Fetch tests without embedding questions(*) to avoid Postgres 57014 statement_timeout
+      // under anon RLS on 16k+ question rows.
       fetchAllPublicRows<any>("tests", (from, to) =>
         supabase
           .from("tests")
-          .select("id, chapter_id, title, description, questions(count)")
+          .select("id, chapter_id, title, description")
           .eq("published", true)
           .order("id")
           .range(from, to),
@@ -171,11 +166,10 @@ async function fetchAllPublicRows<T>(
           .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0))
           .map((l) => {
             const sched = parseLessonSchedule(l.summary);
-            const lessonTest = (tests as Array<{ id: string; chapter_id: string; description: string | null; questions?: Array<{ id?: string; count?: number }> }> ?? []).find(
+            const lessonTest = (tests as Array<{ id: string; chapter_id: string; description: string | null }> ?? []).find(
               (t) =>
                 t.chapter_id === chapter.id &&
-                t.description?.startsWith(`lesson:${l.id}`) &&
-                hasTestQuestions(t.questions),
+                t.description?.startsWith(`lesson:${l.id}`),
             );
             return {
               id: l.id,
@@ -204,13 +198,12 @@ async function fetchAllPublicRows<T>(
           order_index: chapter.order_index,
           lessonCount: ownLessons.length,
           testId:
-            (tests as Array<{ id: string; chapter_id: string; title?: string | null; description: string | null; questions?: Array<{ id?: string; count?: number }> }> ?? []).find(
+            (tests as Array<{ id: string; chapter_id: string; title?: string | null; description: string | null }> ?? []).find(
               (t) =>
                 t.chapter_id === chapter.id &&
                 !t.description?.startsWith("lesson:") &&
                 !t.title?.includes("[CHALLENGE:") &&
-                !t.description?.includes('"challenge"') &&
-                hasTestQuestions(t.questions),
+                !t.description?.includes('"challenge"'),
             )?.id ?? null,
           lessons: ownLessons,
         };

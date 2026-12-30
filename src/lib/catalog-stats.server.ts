@@ -53,21 +53,13 @@ export function getCatalogMutationEpoch() {
   return catalogMutationEpoch;
 }
 
-function hasQuestions(questions?: Array<{ id?: string; count?: number }>): boolean {
-  if (!Array.isArray(questions) || questions.length === 0) return false;
-  const first = questions[0];
-  if (first && typeof first.count === "number") return first.count > 0;
-  return true;
-}
-
 function isRealTest(t: {
   title?: string | null;
   description?: string | null;
-  questions?: Array<{ id?: string; count?: number }>;
 }) {
   if (t.title?.includes("[CHALLENGE:")) return false;
   if (t.description?.includes('"challenge"')) return false;
-  return hasQuestions(t.questions);
+  return true;
 }
 
 async function fetchAllPublicRows<T>(
@@ -142,16 +134,17 @@ async function loadPublicCatalogStats(): Promise<PublicCatalogStats | null> {
           .order("id")
           .range(from, to),
       ),
+      // Fetch tests without embedding questions(*) to avoid Postgres 57014 statement_timeout
+      // under anon RLS on 16k+ question rows.
       fetchAllPublicRows<{
         id: string;
         chapter_id: string;
         title?: string | null;
         description?: string | null;
-        questions?: Array<{ count: number }>;
       }>((from, to) =>
         supabase
           .from("tests")
-          .select("id, chapter_id, title, description, published, questions(count)")
+          .select("id, chapter_id, title, description, published")
           .eq("published", true)
           .order("id")
           .range(from, to),
