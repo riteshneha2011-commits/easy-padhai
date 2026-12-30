@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DEFAULT_CLASS_LEVEL } from "@/lib/classes";
 import { REF_STORAGE_KEY } from "@/lib/credits";
+import { trackEvent } from "@/lib/analytics";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -132,6 +133,7 @@ function AuthPage() {
   async function signUp(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    trackEvent("signup_start");
     if (referralCode.trim()) {
       window.localStorage.setItem(REF_STORAGE_KEY, referralCode.trim().toUpperCase());
     }
@@ -145,6 +147,7 @@ function AuthPage() {
     });
     setBusy(false);
     if (error) return toast.error(error.message);
+    trackEvent("signup_complete");
     if (data?.session) {
       toast.success("Account created! Welcome to Easy Padhai.");
       navigate({ to: "/learn" });
@@ -154,6 +157,7 @@ function AuthPage() {
   }
 
   async function google() {
+    trackEvent("signup_start");
     if (referralCode.trim()) {
       window.localStorage.setItem(REF_STORAGE_KEY, referralCode.trim().toUpperCase());
     }

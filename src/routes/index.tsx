@@ -49,6 +49,7 @@ import { getComingSoonSubjects, cleanPlainDescription } from "@/lib/coming-soon-
 import { SITE_CONTACT } from "@/components/site-footer";
 import { RouteLoadingSkeleton } from "@/components/route-loading-skeleton";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 
 const catalogQuery = queryOptions({
   queryKey: ["catalog"],
@@ -927,7 +928,10 @@ function PlayableSampleMcq({ testId }: { testId: string | null }) {
                 type="button"
                 aria-pressed={isPicked}
                 disabled={answered}
-                onClick={() => setSelected(idx)}
+                onClick={() => {
+                  setSelected(idx);
+                  trackEvent("sample_mcq_answer", { correct: idx === SAMPLE_MCQ.correctIndex });
+                }}
                 className={cn(
                   "w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
                   !answered &&
@@ -1029,6 +1033,7 @@ function SampleAudioPlayer() {
         .then(() => {
           setPlaying(true);
           setBuffering(false);
+          trackEvent("sample_play", { lesson_kind: "audio" });
         })
         .catch(() => {
           setBuffering(false);

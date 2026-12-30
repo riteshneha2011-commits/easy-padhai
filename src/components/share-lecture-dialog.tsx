@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { soundFx } from "@/lib/sound-effects";
 import { haptics } from "@/lib/haptics";
+import { trackEvent } from "@/lib/analytics";
 import {
   Share2,
   Copy,
@@ -173,6 +174,7 @@ export function ShareLectureDialog({
       soundFx.playSuccess();
       haptics.medium();
       toast.success("Message & link copied to clipboard! Ready to paste.");
+      trackEvent("share_click", { share_channel: "copy" });
       setTimeout(() => setCopied(false), 2500);
     } catch {
       toast.error("Failed to copy. Please select and copy manually.");
@@ -182,6 +184,7 @@ export function ShareLectureDialog({
   const handleWhatsAppShare = () => {
     haptics.medium();
     soundFx.playClick();
+    trackEvent("share_click", { share_channel: "whatsapp" });
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(editedMessage)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -189,6 +192,7 @@ export function ShareLectureDialog({
   const handleTelegramShare = () => {
     haptics.medium();
     soundFx.playClick();
+    trackEvent("share_click", { share_channel: "telegram" });
     const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(finalShareUrl)}&text=${encodeURIComponent(
       editedMessage.replace(finalShareUrl, "").trim()
     )}`;
@@ -199,6 +203,7 @@ export function ShareLectureDialog({
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         haptics.medium();
+        trackEvent("share_click", { share_channel: "native" });
         await navigator.share({
           title: `${lessonTitle} — Easy Padhai`,
           text: editedMessage,

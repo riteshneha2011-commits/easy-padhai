@@ -26,6 +26,7 @@ import { classifyMedia, PLAYBACK_RATES, parseLessonVideos, type LessonVideo, VID
 import { getOfflineMediaUrl } from "@/lib/offline-storage";
 import { haptics } from "@/lib/haptics";
 import { soundFx } from "@/lib/sound-effects";
+import { trackEvent } from "@/lib/analytics";
 import {
   APP_BUILD_ID,
   isPodcastDebugEnabled,
@@ -883,6 +884,7 @@ function CustomAudioPlayer({
           setIsPlaying(true);
           isPlayingRef.current = true;
           onActiveChange?.(true);
+          trackEvent("first_lesson_play", { lesson_kind: "audio" });
           if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
           updateMediaSessionPosition();
         }}

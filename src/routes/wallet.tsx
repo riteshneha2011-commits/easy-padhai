@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/analytics";
 import { getWallet } from "@/lib/credits.functions";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -280,14 +281,14 @@ function WalletPage() {
           <code className="rounded-2xl bg-card border border-border/80 px-4 py-2 font-display text-base font-extrabold tracking-wider text-foreground">
             {data.referralCode ?? "—"}
           </code>
-          <Button variant="outline" className="rounded-full text-xs font-bold gap-1.5" onClick={() => copy(data.referralCode ?? "")}>
+          <Button variant="outline" className="rounded-full text-xs font-bold gap-1.5" onClick={() => { trackEvent("referral_click", { share_channel: "copy_code" }); void copy(data.referralCode ?? ""); }}>
             <Copy className="size-3.5" /> Copy Code
           </Button>
-          <Button variant="outline" className="rounded-full text-xs font-bold gap-1.5" onClick={() => copy(link)} disabled={!link}>
+          <Button variant="outline" className="rounded-full text-xs font-bold gap-1.5" onClick={() => { trackEvent("referral_click", { share_channel: "copy_link" }); void copy(link); }} disabled={!link}>
             <Copy className="size-3.5" /> Copy Invite Link
           </Button>
           <Button asChild className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 shadow-sm" disabled={!link}>
-            <a href={link ? whatsappShare(link) : "#"} target="_blank" rel="noreferrer">
+            <a href={link ? whatsappShare(link) : "#"} target="_blank" rel="noreferrer" onClick={() => trackEvent("referral_click", { share_channel: "whatsapp" })}>
               <Share2 className="size-3.5" /> Share on WhatsApp
             </a>
           </Button>

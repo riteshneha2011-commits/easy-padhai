@@ -21,7 +21,7 @@ import { useRealtimeContentSync } from "@/hooks/use-realtime-content";
 import { Toaster } from "@/components/ui/sonner";
 import { InstallPwaBanner } from "@/components/install-pwa-button";
 import { REF_STORAGE_KEY } from "@/lib/credits";
-import { initAnalytics } from "@/lib/analytics";
+import { initAnalytics, isPrivateAnalyticsPath, trackPageView } from "@/lib/analytics";
 
 
 function NotFoundComponent() {
@@ -173,9 +173,6 @@ function RootComponent() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      // 0. Initialize GA4 only if VITE_GA_MEASUREMENT_ID is configured
-      initAnalytics();
-
       // 1. Capture referral code from URL search param if present (?ref=... or ?referral=...)
       try {
         const params = new URLSearchParams(window.location.search);
@@ -243,6 +240,14 @@ function RootComponent() {
     }
   }, []);
 
+
+  // Track GA4 page_view strictly on public routes (never on /family or /family/*)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (isPrivateAnalyticsPath(pathname)) return;
+    initAnalytics(pathname);
+    trackPageView(pathname);
+  }, [pathname]);
 
   return (
     <QueryClientProvider client={queryClient}>

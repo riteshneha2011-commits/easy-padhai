@@ -9,6 +9,7 @@ import { getTest, submitAttempt } from "@/lib/tests.functions";
 import { saveQuestion } from "@/lib/revision.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { soundFx } from "@/lib/sound-effects";
+import { trackEvent } from "@/lib/analytics";
 import { VictoryModal } from "@/components/victory-modal";
 import { MathText } from "@/components/markdown-renderer";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,12 @@ function TestPage() {
     queryFn: () => fetchTest({ data: { testId } }),
     enabled: Boolean(user),
   });
+
+  useEffect(() => {
+    if (data?.test?.id) {
+      trackEvent("quiz_start", { chapter_slug: data.test.chapterSlug ?? undefined });
+    }
+  }, [data?.test?.id, data?.test?.chapterSlug]);
 
   if (!user || isLoading) {
     return <div className="mx-auto max-w-3xl px-4 py-16 text-muted-foreground">Loading test…</div>;
@@ -226,6 +233,10 @@ function TestPage() {
       window.scrollTo({ top: 0 });
 
       const pct = res.total > 0 ? (res.score / res.total) * 100 : 0;
+      trackEvent("quiz_complete", {
+        chapter_slug: data?.test?.chapterSlug ?? undefined,
+        quiz_score_percent: Math.round(pct),
+      });
       if (pct >= 50) {
         soundFx.playCelebration();
         void confetti({

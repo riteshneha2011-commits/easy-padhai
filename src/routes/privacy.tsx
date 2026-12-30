@@ -61,6 +61,7 @@ function PrivacyPage() {
             <li>To save your progress, resume lectures where you left off, and show chapter completion and quiz explanations.</li>
             <li>To award Study Coins and streaks, and process referrals when you share your invite link.</li>
             <li>To respond to student or parent questions sent over WhatsApp or email.</li>
+            <li>We use Google Analytics to understand anonymous usage (pages visited, lessons played) to improve Easy Padhai; we do <strong className="text-foreground">not</strong> sell data or use it for advertising.</li>
             <li>We do <strong className="text-foreground">not</strong> sell student data or run third-party behavioural advertising on Easy Padhai.</li>
           </ul>
         </section>
