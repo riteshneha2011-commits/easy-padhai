@@ -78,13 +78,42 @@ export async function assertAdmin(
   throw new Error("Forbidden: admin access required");
 }
 
+async function fetchAllRows<T>(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  pageSize = 1000,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await buildQuery(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) break;
+    out.push(...data);
+    if (data.length < pageSize) break;
+  }
+  return out;
+}
+
 export async function fetchAdminCatalog() {
-  const [{ data: subjects }, { data: chapters }, { data: lessons }, { data: tests }] =
+  const [{ data: subjects }, { data: chapters }, lessons, tests] =
     await Promise.all([
       supabaseAdmin.from("subjects").select("*").order("order_index"),
       supabaseAdmin.from("chapters").select("*").order("order_index"),
-      supabaseAdmin.from("lessons").select("*").order("order_index"),
-      supabaseAdmin.from("tests").select("*, questions(id)").order("created_at", { ascending: false }),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from("lessons")
+          .select("*")
+          .order("order_index")
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from("tests")
+          .select("*, questions(id)")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
     ]);
 
   const subMap = new Map((subjects ?? []).map((s) => [s.id, s]));

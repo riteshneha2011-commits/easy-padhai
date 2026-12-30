@@ -78,7 +78,22 @@ async function loadCatalogFromDb(): Promise<CatalogSubject[]> {
     getPrivateClasses(),
   ]);
 
-  const [{ data: subjects }, { data: chapters }, { data: lessons }, { data: tests }] =
+async function fetchAllPublicRows<T>(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  pageSize = 1000,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await buildQuery(from, from + pageSize - 1);
+    if (error) break;
+    if (!data || data.length === 0) break;
+    out.push(...data);
+    if (data.length < pageSize) break;
+  }
+  return out;
+}
+
+  const [{ data: subjects }, { data: chapters }, lessons, tests] =
     await Promise.all([
       supabase
         .from("subjects")
@@ -90,15 +105,23 @@ async function loadCatalogFromDb(): Promise<CatalogSubject[]> {
         .select("id, subject_id, slug, title, description, order_index")
         .eq("published", true)
         .order("order_index"),
-      supabase
-        .from("lessons")
-        .select("id, chapter_id, title, order_index, kind, duration_minutes, audio_url, video_url, pdf_url, summary")
-        .eq("published", true)
-        .order("order_index"),
-      supabase
-        .from("tests")
-        .select("id, chapter_id, title, description, questions(id)")
-        .eq("published", true),
+      fetchAllPublicRows<any>((from, to) =>
+        supabase
+          .from("lessons")
+          .select("id, chapter_id, title, order_index, kind, duration_minutes, audio_url, video_url, pdf_url, summary")
+          .eq("published", true)
+          .order("order_index")
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAllPublicRows<any>((from, to) =>
+        supabase
+          .from("tests")
+          .select("id, chapter_id, title, description, questions(id)")
+          .eq("published", true)
+          .order("id")
+          .range(from, to),
+      ),
     ]);
 
   // Public catalogue strictly excludes private/family classes (e.g. Class 5)
