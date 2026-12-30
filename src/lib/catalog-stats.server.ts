@@ -41,6 +41,7 @@ export type PublicCatalogStats = {
 const STATS_CACHE_TTL_MS = 60_000;
 let statsCache: { data: PublicCatalogStats; expiresAt: number } | null = null;
 let lastKnownGoodStats: PublicCatalogStats | null = null;
+let statsInflight: Promise<PublicCatalogStats | null> | null = null;
 let catalogMutationEpoch = 0;
 
 export function invalidateCatalogStatsCache() {
@@ -52,10 +53,21 @@ export function getCatalogMutationEpoch() {
   return catalogMutationEpoch;
 }
 
-function isRealTest(t: { title?: string | null; description?: string | null; questions?: Array<{ id: string }> }) {
+function hasQuestions(questions?: Array<{ id?: string; count?: number }>): boolean {
+  if (!Array.isArray(questions) || questions.length === 0) return false;
+  const first = questions[0];
+  if (first && typeof first.count === "number") return first.count > 0;
+  return true;
+}
+
+function isRealTest(t: {
+  title?: string | null;
+  description?: string | null;
+  questions?: Array<{ id?: string; count?: number }>;
+}) {
   if (t.title?.includes("[CHALLENGE:")) return false;
   if (t.description?.includes('"challenge"')) return false;
-  return Array.isArray(t.questions) && t.questions.length > 0;
+  return hasQuestions(t.questions);
 }
 
 async function fetchAllPublicRows<T>(
@@ -81,7 +93,18 @@ export async function fetchPublicCatalogStats(): Promise<PublicCatalogStats | nu
   if (statsCache && statsCache.expiresAt > now) {
     return statsCache.data;
   }
+  if (statsInflight) {
+    return statsInflight;
+  }
 
+  statsInflight = loadPublicCatalogStats().finally(() => {
+    statsInflight = null;
+  });
+  return statsInflight;
+}
+
+async function loadPublicCatalogStats(): Promise<PublicCatalogStats | null> {
+  const now = Date.now();
   try {
     const [supabase, privateClasses] = await Promise.all([
       Promise.resolve(createPublicClient()),
@@ -124,11 +147,11 @@ export async function fetchPublicCatalogStats(): Promise<PublicCatalogStats | nu
         chapter_id: string;
         title?: string | null;
         description?: string | null;
-        questions?: Array<{ id: string }>;
+        questions?: Array<{ count: number }>;
       }>((from, to) =>
         supabase
           .from("tests")
-          .select("id, chapter_id, title, description, published, questions(id)")
+          .select("id, chapter_id, title, description, published, questions(count)")
           .eq("published", true)
           .order("id")
           .range(from, to),
@@ -158,7 +181,7 @@ export async function fetchPublicCatalogStats(): Promise<PublicCatalogStats | nu
     );
     const summaryLessons = publicLessons.filter((l) => l.kind === "summary");
 
-    const publicTests = (tests as Array<{ id: string; chapter_id: string; title?: string | null; description?: string | null; questions?: Array<{ id: string }> }> ?? []).filter(
+    const publicTests = (tests ?? []).filter(
       (t) => chapterClassMap.has(t.chapter_id) && isRealTest(t),
     );
 

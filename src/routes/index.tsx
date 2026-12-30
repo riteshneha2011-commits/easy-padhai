@@ -289,7 +289,7 @@ function Home() {
                   <Headphones className="size-3.5" /> Listen anywhere, anytime
                 </p>
                 <p className="text-[11px] text-slate-200 mt-0.5">
-                  Commute · Walking · Bedtime{liveStats ? ` · ${liveStats.audioLectures} audio lectures` : ""}
+                  Commute · Walking · Bedtime{liveStats?.audioLectures ? ` · ${liveStats.audioLectures} audio lectures` : ""}
                 </p>
               </div>
             </div>
@@ -385,7 +385,7 @@ function Home() {
                   <Headphones className="size-4" /> Listen anytime, anywhere
                 </p>
                 <p className="text-[11px] sm:text-xs text-slate-200 mt-0.5">
-                  Commute · Walking · Bedtime · {liveStats.audios} live audio lectures
+                  Commute · Walking · Bedtime{liveStats?.audioLectures ? ` · ${liveStats.audioLectures} audio lectures` : ""}
                 </p>
               </div>
             </div>
