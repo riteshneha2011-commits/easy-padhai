@@ -219,7 +219,7 @@ function Home() {
       sub.chapters
         .filter((chap) => chap.lessonCount > 0)
         .map((chap) => {
-          const audioCount = chap.lessons.filter((l) => l.hasAudio).length;
+          const audioCount = chap.lessons.filter((l) => l.hasAudio && l.kind !== "summary").length;
           return {
             ...chap,
             audioCount,
@@ -621,7 +621,7 @@ function Home() {
             const liveChaps = sub.chapters.filter((ch) => ch.lessonCount > 0);
             const emptyCount = sub.chapters.length - liveChaps.length;
             const audioTotal = liveChaps.reduce(
-              (sum, ch) => sum + ch.lessons.filter((l) => l.hasAudio).length,
+              (sum, ch) => sum + ch.lessons.filter((l) => l.hasAudio && l.kind !== "summary").length,
               0,
             );
             const chapLabel = liveChaps.length === 1 ? "Chapter" : "Chapters";

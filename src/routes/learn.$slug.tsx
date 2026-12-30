@@ -2071,7 +2071,8 @@ function LessonPanel({
                   : navigate({ to: "/auth" })
               }
             >
-              <Sparkles className="size-4" /> Start Lesson Quiz
+              <Sparkles className="size-4" />{" "}
+              {userId ? "Start Lesson Quiz" : "Sign in free to start quiz"}
             </Button>
           </div>
         );
