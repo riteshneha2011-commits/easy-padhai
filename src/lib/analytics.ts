@@ -95,8 +95,11 @@ export function initAnalytics(pathname?: string): boolean {
 
   initialized = true;
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag(...args: unknown[]) {
-    window.dataLayer?.push(args);
+  // MUST push the real `arguments` object (not a rest array `...args`):
+  // Google's gtag.js ignores plain Array entries and silently drops all hits.
+  window.gtag = function gtag() {
+    // eslint-disable-next-line prefer-rest-params
+    window.dataLayer?.push(arguments);
   };
   window.gtag("js", new Date());
   window.gtag("config", id, {
