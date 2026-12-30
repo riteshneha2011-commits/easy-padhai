@@ -17,3 +17,5 @@ Disallow: /simulations
 User-agent: *
 Allow: /
 Disallow: /simulations
+
+Sitemap: https://ep.studytube.co.in/sitemap.xml

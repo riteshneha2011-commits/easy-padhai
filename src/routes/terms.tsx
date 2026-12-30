@@ -28,7 +28,7 @@ function TermsPage() {
           Terms of Use
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground">
-          Last updated: December 2026 · <strong>Draft pending legal review.</strong>
+          Last updated: December 2026
         </p>
       </div>
 
@@ -36,17 +36,17 @@ function TermsPage() {
         <section className="space-y-2">
           <h2 className="font-display text-lg font-bold text-foreground">1. Using Easy Padhai</h2>
           <p>
-            By accessing Easy Padhai (ep.studytube.co.in), you agree to use it for personal, non-commercial school learning. Students under 18 should use the site with the knowledge and permission of a parent or guardian.
+            By accessing Easy Padhai (ep.studytube.co.in) for Class 9–12 learning, you agree to use it for personal, non-commercial school learning. Students under 18 should use the site with the knowledge and permission of a parent or guardian.
           </p>
         </section>
 
         <section className="space-y-2">
           <h2 className="font-display text-lg font-bold text-foreground">2. Free online access &amp; Study Coins</h2>
           <p>
-            All live online chapters, audio lectures, videos, summaries, and practice tests on Easy Padhai are currently <strong className="text-foreground">free to access online</strong> with no payment required.
+            All live online chapters, audio lectures, videos, summaries, and practice tests on Easy Padhai are <strong className="text-foreground">free for students online</strong> — no card or payment required.
           </p>
           <p>
-            <strong className="text-foreground">Study Coins</strong> are free in-app reward points earned through learning activities (daily visits, completing lessons, streaks, and referrals). Study Coins have <strong className="text-foreground">no cash value</strong>, cannot be withdrawn or transferred, and are currently used only for saving audio lectures for offline playback (10 Study Coins per lecture).
+            <strong className="text-foreground">Study Coins</strong> are free in-app reward points earned through learning activities (daily visits, completing lessons, streaks, and referrals — <strong className="text-foreground">+50 Study Coins</strong> each for you and your friend after their first lesson). Study Coins have <strong className="text-foreground">no cash value</strong>, cannot be withdrawn or transferred, and are used only for saving audio lectures for offline playback (10 Study Coins per lecture).
           </p>
         </section>
 

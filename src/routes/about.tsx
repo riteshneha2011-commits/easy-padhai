@@ -35,6 +35,11 @@ export const Route = createFileRoute("/about")({
         content:
           "Audio-first Class 9–12 learning in simple Hinglish, guided by Ritesh Sir (IIT Bombay, Engineering Physics, 2004).",
       },
+      { property: "og:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
     ],
   }),
   component: AboutPage,

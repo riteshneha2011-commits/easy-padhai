@@ -37,16 +37,20 @@ export const Route = createFileRoute("/wallet")({
       {
         name: "description",
         content:
-          "Online learning on Easy Padhai is free right now. Learn how Study Coins work as free reward points for offline audio downloads.",
+          "Online learning is free for students. No card needed. Study Coins are only for offline downloads.",
       },
       { property: "og:title", content: "Free Access & Study Coins — Easy Padhai" },
       {
         property: "og:description",
         content:
-          "All live chapters, audio lectures, and tests are free online. Earn Study Coins by studying and use them only for offline downloads.",
+          "Online learning is free for students. No card needed. Study Coins are only for offline downloads.",
       },
+      { property: "og:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
     ],
   }),
   component: WalletPage,
@@ -90,7 +94,7 @@ function WalletPage() {
             </div>
             <h2 className="font-display text-base font-bold text-foreground">What is free</h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              All live online chapters, audio lectures, videos, summaries, and practice tests are <strong>free right now</strong> with no payment required. You can browse and try samples even without signing up.
+              Online learning is free for students. No card needed. <strong>Study Coins are only for offline downloads.</strong> You can browse and try samples even without signing up.
             </p>
           </Card>
 
@@ -166,7 +170,7 @@ function WalletPage() {
           Study Coins &amp; Invite Friends
         </h1>
         <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
-          All live chapters, audio lectures, and tests are <strong>free online right now</strong>. Study Coins are free reward points earned by studying and used only for saving audio lectures offline (10 coins per lecture).
+          Online learning is free for students. No card needed. Study Coins are only for offline downloads (10 coins per lecture).
         </p>
       </div>
 

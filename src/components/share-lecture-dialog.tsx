@@ -29,6 +29,7 @@ export interface ShareLectureDialogProps {
   lessonTitle: string;
   chapterTitle: string;
   subjectName?: string;
+  durationMinutes?: number | null;
   shareUrl: string;
   referralCode?: string | null;
 }
@@ -42,6 +43,7 @@ interface ShareTone {
     lessonTitle: string;
     chapterTitle: string;
     subjectName?: string;
+    durationMinutes?: number | null;
     url: string;
   }) => string;
 }
@@ -52,15 +54,17 @@ export const SHARE_TONES: ShareTone[] = [
     label: "Topper Secret",
     emoji: "🎯",
     badge: "Exam Hack",
-    template: ({ lessonTitle, chapterTitle, url }) =>
-      `🔥 भाई ${chapterTitle} का ये टॉपिक एग्ज़ाम में बार-बार आता है! सिर्फ 10 मिनट में पूरा कॉन्सेप्ट मक्खन हो जाएगा। अभी सुन लो: ${url}`,
+    template: ({ chapterTitle, durationMinutes, url }) => {
+      const dur = durationMinutes && durationMinutes > 0 ? `सिर्फ ${Math.round(durationMinutes)} मिनट में` : "आसान भाषा में";
+      return `🔥 भाई ${chapterTitle} का ये टॉपिक एग्ज़ाम में बार-बार आता है! ${dur} पूरा कॉन्सेप्ट मक्खन हो जाएगा। अभी सुन लो: ${url}`;
+    },
   },
   {
     id: "mind-blown",
     label: "Mind-Blowing",
     emoji: "🤯",
     badge: "Concept Magic",
-    template: ({ lessonTitle, chapterTitle, url }) =>
+    template: ({ lessonTitle, url }) =>
       `🤯 मुझे अब तक लगता था कि "${lessonTitle}" बहुत कठिन है, पर इस ऑडियो लेक्चर को सुनने के बाद सब क्लियर हो गया! एक बार ज़रूर सुनो: ${url}`,
   },
   {
@@ -68,8 +72,10 @@ export const SHARE_TONES: ShareTone[] = [
     label: "Last Minute",
     emoji: "⚡",
     badge: "Super Revision",
-    template: ({ chapterTitle, url }) =>
-      `⚡ एग्ज़ाम से पहले टाइम कम है? ${chapterTitle} का ये 10-मिनट का क्विक ऑडियो सुन लो, पूरा चैप्टर रिवाइज़ हो जाएगा: ${url}`,
+    template: ({ chapterTitle, durationMinutes, url }) => {
+      const dur = durationMinutes && durationMinutes > 0 ? `${Math.round(durationMinutes)}-मिनट का` : "क्विक";
+      return `⚡ एग्ज़ाम से पहले टाइम कम है? ${chapterTitle} का ये ${dur} ऑडियो सुन लो, पूरा चैप्टर रिवाइज़ हो जाएगा: ${url}`;
+    },
   },
   {
     id: "study-group",
@@ -119,6 +125,7 @@ export function ShareLectureDialog({
   lessonTitle,
   chapterTitle,
   subjectName,
+  durationMinutes,
   shareUrl,
   referralCode,
 }: ShareLectureDialogProps) {
@@ -147,10 +154,11 @@ export function ShareLectureDialog({
       lessonTitle,
       chapterTitle,
       subjectName,
+      durationMinutes,
       url: finalShareUrl,
     });
     setEditedMessage(generated);
-  }, [selectedToneId, lessonTitle, chapterTitle, subjectName, finalShareUrl]);
+  }, [selectedToneId, lessonTitle, chapterTitle, subjectName, durationMinutes, finalShareUrl]);
 
   const handleSelectTone = (toneId: string) => {
     setSelectedToneId(toneId);

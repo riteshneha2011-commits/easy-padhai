@@ -60,7 +60,9 @@ function maybeApplyEdgeCacheHeaders(request: Request, response: Response): Respo
   if (!contentType.includes("text/html")) return response;
 
   const url = new URL(request.url);
-  if (!PUBLIC_EDGE_CACHE_PATHS.has(url.pathname)) return response;
+  const isPublicChapterPage =
+    url.pathname.startsWith("/learn/") && url.pathname.length > "/learn/".length;
+  if (!PUBLIC_EDGE_CACHE_PATHS.has(url.pathname) && !isPublicChapterPage) return response;
 
   const authHeader = request.headers.get("authorization");
   const cookieHeader = request.headers.get("cookie") ?? "";

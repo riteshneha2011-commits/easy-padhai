@@ -58,6 +58,24 @@ function isRealTest(t: { title?: string | null; description?: string | null; que
   return Array.isArray(t.questions) && t.questions.length > 0;
 }
 
+async function fetchAllPublicRows<T>(
+  buildQuery: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  pageSize = 1000,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await buildQuery(from, from + pageSize - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    out.push(...data);
+    if (data.length < pageSize) break;
+  }
+  return out;
+}
+
 export async function fetchPublicCatalogStats(): Promise<PublicCatalogStats | null> {
   const now = Date.now();
   if (statsCache && statsCache.expiresAt > now) {
@@ -70,17 +88,52 @@ export async function fetchPublicCatalogStats(): Promise<PublicCatalogStats | nu
       getPrivateClasses(),
     ]);
 
-    const [{ data: subjects, error: sErr }, { data: chapters, error: cErr }, { data: lessons, error: lErr }, { data: tests, error: tErr }] =
-      await Promise.all([
-        supabase.from("subjects").select("id, class_level, published").eq("published", true),
-        supabase.from("chapters").select("id, subject_id, published").eq("published", true),
-        supabase.from("lessons").select("id, chapter_id, kind, audio_url, published").eq("published", true),
-        supabase.from("tests").select("id, chapter_id, title, description, published, questions(id)").eq("published", true),
-      ]);
-
-    if (sErr || cErr || lErr || tErr) {
-      throw sErr || cErr || lErr || tErr;
-    }
+    const [subjects, chapters, lessons, tests] = await Promise.all([
+      fetchAllPublicRows<{ id: string; class_level: number; published: boolean }>((from, to) =>
+        supabase
+          .from("subjects")
+          .select("id, class_level, published")
+          .eq("published", true)
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAllPublicRows<{ id: string; subject_id: string; published: boolean }>((from, to) =>
+        supabase
+          .from("chapters")
+          .select("id, subject_id, published")
+          .eq("published", true)
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAllPublicRows<{
+        id: string;
+        chapter_id: string;
+        kind: string | null;
+        audio_url: string | null;
+        published: boolean;
+      }>((from, to) =>
+        supabase
+          .from("lessons")
+          .select("id, chapter_id, kind, audio_url, published")
+          .eq("published", true)
+          .order("id")
+          .range(from, to),
+      ),
+      fetchAllPublicRows<{
+        id: string;
+        chapter_id: string;
+        title?: string | null;
+        description?: string | null;
+        questions?: Array<{ id: string }>;
+      }>((from, to) =>
+        supabase
+          .from("tests")
+          .select("id, chapter_id, title, description, published, questions(id)")
+          .eq("published", true)
+          .order("id")
+          .range(from, to),
+      ),
+    ]);
 
     const publicSubjects = (subjects ?? []).filter(
       (s) => s.class_level >= 9 && s.class_level <= 12 && !privateClasses.has(s.class_level),

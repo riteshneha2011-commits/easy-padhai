@@ -2,6 +2,22 @@ import { createPublicClient } from "./db.server";
 import { parseLessonSchedule, parseLessonDurationSeconds } from "./schedule";
 import { getPrivateClasses } from "./visibility.server";
 import { invalidateCatalogStatsCache } from "./catalog-stats.server";
+import { cleanPlainDescription } from "./coming-soon-subjects";
+
+function hasNonEmptyVideo(videoUrl: unknown): boolean {
+  if (!videoUrl) return false;
+  const raw = String(videoUrl).trim();
+  if (!raw || raw === "[]" || raw === "null") return false;
+  if (raw.startsWith("[")) {
+    try {
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) && arr.some((item) => item && typeof item.url === "string" && item.url.trim().length > 0);
+    } catch {
+      return false;
+    }
+  }
+  return raw.length > 0;
+}
 
 export type CatalogLesson = {
   id: string;
@@ -159,9 +175,9 @@ async function fetchAllPublicRows<T>(
               kind: l.kind ?? "concept",
               duration_minutes: l.duration_minutes ?? null,
               duration_seconds: parseLessonDurationSeconds(l.summary),
-              hasAudio: Boolean(l.audio_url),
-              hasVideo: Boolean(l.video_url),
-              hasPdf: Boolean(l.pdf_url),
+              hasAudio: Boolean(l.audio_url && String(l.audio_url).trim().length > 0),
+              hasVideo: hasNonEmptyVideo(l.video_url),
+              hasPdf: Boolean(l.pdf_url && String(l.pdf_url).trim().length > 0),
               hasSummary: Boolean(sched.cleanSummary),
               hasQuiz: Boolean(lessonTest),
               testId: lessonTest?.id ?? null,
@@ -174,7 +190,7 @@ async function fetchAllPublicRows<T>(
           id: chapter.id,
           slug: chapter.slug,
           title: chapter.title,
-          description: chapter.description,
+          description: chapter.description ? cleanPlainDescription(chapter.description) : null,
           order_index: chapter.order_index,
           lessonCount: ownLessons.length,
           testId:

@@ -15,7 +15,7 @@ export const ACTIVE_CLASS_LEVELS: readonly number[] = [9, 10, 11, 12];
 
 export const UPCOMING_CLASS_LEVELS: readonly number[] = [];
 
-export const DEFAULT_CLASS_LEVEL = 9;
+export const DEFAULT_CLASS_LEVEL = 10;
 
 export const CUSTOM_CLASSES_KEY = "easypadhai_custom_classes";
 

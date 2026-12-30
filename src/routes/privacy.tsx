@@ -28,7 +28,7 @@ function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground">
-          Last updated: December 2026 · <strong>Draft pending legal review.</strong>
+          Last updated: December 2026
         </p>
       </div>
 
@@ -36,7 +36,7 @@ function PrivacyPage() {
         <section className="space-y-2">
           <h2 className="font-display text-lg font-bold text-foreground">1. Who we are</h2>
           <p>
-            Easy Padhai ({`ep.studytube.co.in`}) is an audio-first educational website for school students (Class 9–12, plus a small Class 5 EVS Foundation preview), guided by Ritesh Sir in Bhopal, India.
+            Easy Padhai ({`ep.studytube.co.in`}) is an audio-first educational website for Class 9–12 school students, guided by Ritesh Sir in Bhopal, India. Online learning is free for students with no card required; Study Coins are free reward points used only for offline downloads (10 coins per lecture), and referrals award +50 Study Coins to both sides after the friend&apos;s first lesson.
           </p>
         </section>
 

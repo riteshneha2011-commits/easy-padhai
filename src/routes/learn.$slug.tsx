@@ -70,6 +70,7 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { soundFx } from "@/lib/sound-effects";
 import { cn } from "@/lib/utils";
 import { classLabel, DEFAULT_CLASS_LEVEL } from "@/lib/classes";
+import { cleanPlainDescription } from "@/lib/coming-soon-subjects";
 import { Badge } from "@/components/ui/badge";
 import { getPodcastMode, setPodcastModeStorage } from "@/lib/podcast";
 import { warmNextLessonAudio, cancelPodcastPreload } from "@/lib/podcast-preload";
@@ -111,13 +112,15 @@ export const Route = createFileRoute("/learn/$slug")({
     if (!loaderData) {
       return { meta: [{ title: "Chapter not found — Easy Padhai" }, { name: "robots", content: "noindex" }] };
     }
-    const chapterClass = (loaderData.chapter as { subjects?: { class_level?: number } | null }).subjects
-      ?.class_level;
-    const title = `${loaderData.chapter.title} — Easy Padhai ${classLabel(chapterClass ?? DEFAULT_CLASS_LEVEL)}`;
-    const description =
+    const subMeta = (loaderData.chapter as { subjects?: { class_level?: number; name?: string } | null }).subjects;
+    const chapterClass = subMeta?.class_level;
+    const subjectName = subMeta?.name;
+    const title = `${loaderData.chapter.title} — ${classLabel(chapterClass ?? DEFAULT_CLASS_LEVEL)}${subjectName ? ` ${subjectName}` : ""} | Easy Padhai`;
+    const rawDesc =
       loaderData.chapter.description ??
-      `Audio, video, summary, notes and a test for ${loaderData.chapter.title}.`;
-    const ogImage = "https://ep.studytube.co.in/easy-padhai-mark.png";
+      `Listen, revise and practice ${loaderData.chapter.title} in simple Hinglish on Easy Padhai.`;
+    const description = cleanPlainDescription(rawDesc);
+    const ogImage = "https://ep.studytube.co.in/og-easy-padhai.png";
     return {
       meta: [
         { title },
@@ -125,8 +128,10 @@ export const Route = createFileRoute("/learn/$slug")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:image", content: ogImage },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
         { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary" },
+        { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: ogImage },
@@ -2397,7 +2402,7 @@ function LessonPanel({
                           {practiceTest.title}
                         </h4>
                         <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-                          Free · unlimited practice. Instant scoring and step-by-step explanations after submission.
+                          Free · unlimited practice{userId ? "" : " with a free account"}. Instant scoring and step-by-step explanations after submission.
                         </p>
                       </div>
                       <Button
@@ -2410,7 +2415,7 @@ function LessonPanel({
                         }
                       >
                         <Sparkles className="size-4" />{" "}
-                        {userId ? "Start Practice Test" : "Sign in Free to Practice"}
+                        {userId ? "Start Practice Test" : "Sign in free to start quiz"}
                       </Button>
                     </div>
                   );
@@ -2729,6 +2734,10 @@ function LessonPanel({
         lessonTitle={lesson.title}
         chapterTitle={chapterTitle || ""}
         subjectName={subjectName}
+        durationMinutes={
+          lesson.duration_minutes ??
+          (lesson.duration_seconds ? lesson.duration_seconds / 60 : null)
+        }
         shareUrl={typeof window !== "undefined" ? window.location.href : ""}
         referralCode={referralCode}
       />

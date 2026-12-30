@@ -45,6 +45,7 @@ import {
   isFoundationClass,
 } from "@/lib/classes";
 import { detectSubjectCategory } from "@/lib/subject-category";
+import { getComingSoonSubjects, cleanPlainDescription } from "@/lib/coming-soon-subjects";
 import { SITE_CONTACT } from "@/components/site-footer";
 import { RouteLoadingSkeleton } from "@/components/route-loading-skeleton";
 import { cn } from "@/lib/utils";
@@ -83,8 +84,13 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
-          "Listen, watch, revise, and practice Class 9–12 chapters in simple Hinglish. Free online learning with unlimited practice tests.",
+          "Listen, watch (where available), revise, and practice Class 9–12 chapters in simple Hinglish. Online learning is free for students.",
       },
+      { property: "og:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
     ],
   }),
   component: Home,
@@ -200,6 +206,11 @@ function Home() {
   const emptyClassSubjects = useMemo(
     () => classSubjects.filter((s) => s.chapters.length === 0),
     [classSubjects],
+  );
+
+  const comingSoonSlots = useMemo(
+    () => getComingSoonSubjects(selectedClass, classSubjects),
+    [selectedClass, classSubjects],
   );
 
   // Flatten live chapters (chapters with at least 1 published lesson) for the selected class
@@ -511,7 +522,7 @@ function Home() {
                 <div className="flex items-start gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-2.5">
                   <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <p className="text-foreground">
-                    <strong>Online learning is free right now:</strong> all live chapters, audio lectures, videos, summaries, and <strong>unlimited practice tests</strong> require no payment.
+                    <strong>Online learning is free for students.</strong> No card needed. All live chapters, audio lectures, summaries, and <strong>unlimited practice tests</strong> require no payment.
                   </p>
                 </div>
                 <div className="flex items-start gap-2 rounded-xl bg-secondary/50 border border-border/60 p-2.5">
@@ -650,6 +661,35 @@ function Home() {
               </Link>
             );
           })}
+          {comingSoonSlots.map((slot) => {
+            const Icon = getSubjectIcon(slot.name);
+            return (
+              <Card
+                key={slot.id}
+                className="rounded-3xl border-dashed border-border/80 p-5 bg-muted/25 h-full flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex size-10 items-center justify-center rounded-2xl text-muted-foreground bg-secondary border border-border/60">
+                      <Icon className="size-5" />
+                    </div>
+                    <Badge variant="outline" className="rounded-full font-semibold text-[11px] text-muted-foreground">
+                      Coming Soon
+                    </Badge>
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-foreground/85">
+                    {slot.name}
+                  </h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {slot.description}
+                  </p>
+                </div>
+                <div className="flex items-center text-xs font-semibold text-muted-foreground pt-2 border-t border-border/40">
+                  <span>In preparation — no chapters yet</span>
+                </div>
+              </Card>
+            );
+          })}
         </div>
 
         {emptyClassSubjects.length > 0 && (
@@ -709,7 +749,7 @@ function Home() {
 
                         {chapter.description && (
                           <p className="text-xs text-muted-foreground leading-relaxed break-words">
-                            {chapter.description}
+                            {cleanPlainDescription(chapter.description)}
                           </p>
                         )}
                       </div>
@@ -791,7 +831,7 @@ function Home() {
                 <span>Free &amp; transparent</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                All live online chapters, audio lectures, summaries, and <strong className="text-foreground">unlimited practice tests</strong> are free right now — no card or payment required. Study Coins are free reward points used only for offline audio downloads (10 coins/lecture).
+                Online learning is free for students. No card needed. Study Coins are only for offline downloads (10 coins/lecture).
               </p>
               <Link to="/wallet" className="text-xs font-bold text-primary hover:underline inline-block">
                 Read Study Coins rules →

@@ -21,6 +21,7 @@ import { useRealtimeContentSync } from "@/hooks/use-realtime-content";
 import { Toaster } from "@/components/ui/sonner";
 import { InstallPwaBanner } from "@/components/install-pwa-button";
 import { REF_STORAGE_KEY } from "@/lib/credits";
+import { initAnalytics } from "@/lib/analytics";
 
 
 function NotFoundComponent() {
@@ -117,7 +118,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Listen, watch, revise and practice for Class 9–12 in simple Hinglish. Guided by Ritesh Sir (IIT Bombay, 2004 · 22 yrs teaching experience). Free online learning.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
       { name: "theme-color", content: "#ea580c" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -168,6 +173,9 @@ function RootComponent() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
+      // 0. Initialize GA4 only if VITE_GA_MEASUREMENT_ID is configured
+      initAnalytics();
+
       // 1. Capture referral code from URL search param if present (?ref=... or ?referral=...)
       try {
         const params = new URLSearchParams(window.location.search);

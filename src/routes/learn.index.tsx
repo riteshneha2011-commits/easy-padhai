@@ -29,6 +29,7 @@ import { listAllOfflineLessons } from "@/lib/offline-storage";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveClass } from "@/hooks/use-active-class";
 import { ClassSwitcher } from "@/components/class-switcher";
+import { getComingSoonSubjects, cleanPlainDescription } from "@/lib/coming-soon-subjects";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,11 @@ export const Route = createFileRoute("/learn/")({
         content:
           "Audio-first curriculum browser: Subject, Chapter, and Lesson in simple Hinglish.",
       },
+      { property: "og:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://ep.studytube.co.in/og-easy-padhai.png" },
     ],
   }),
   component: LearnIndex,
@@ -128,6 +134,11 @@ export default function LearnIndex() {
   const comingSoonChaptersInClass = Math.max(0, totalChaptersInClass - liveChaptersInClass);
 
   const isClassComingSoon = totalChaptersInClass === 0;
+
+  const comingSoonSlots = useMemo(
+    () => getComingSoonSubjects(effectiveClass, classSubjects),
+    [effectiveClass, classSubjects],
+  );
 
   // Selected subject: "all" or specific subject ID (defaults to All Subjects)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(() => {
@@ -818,6 +829,48 @@ export default function LearnIndex() {
               >
                 Show All Chapters
               </Button>
+            </div>
+          )}
+
+          {selectedSubjectId === "all" && !searchQuery.trim() && comingSoonSlots.length > 0 && (
+            <div className="space-y-3 pt-4">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Clock className="size-3.5 text-primary" /> Subjects Coming Soon in {classLabel}
+                </h2>
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  In preparation
+                </span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 w-full min-w-0">
+                {comingSoonSlots.map((slot) => {
+                  const SubIcon = getSubjectIcon(slot.name);
+                  return (
+                    <Card
+                      key={slot.id}
+                      className="rounded-3xl border-dashed border-border/80 bg-muted/25 p-5 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                            <SubIcon className="size-4 shrink-0" />
+                            <span>{slot.name}</span>
+                          </span>
+                          <Badge variant="outline" className="rounded-full text-[10px] font-semibold text-muted-foreground">
+                            Coming Soon
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          {slot.description}
+                        </p>
+                      </div>
+                      <p className="text-[11px] font-semibold text-muted-foreground border-t border-border/40 pt-2">
+                        In preparation — coming soon
+                      </p>
+                    </Card>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
