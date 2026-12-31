@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { BookOpen, Headphones, Search, X } from "lucide-react";
@@ -231,43 +232,46 @@ export function GlobalSearch({ className }: { className?: string }) {
         <Search className="size-4" />
       </button>
 
-      {/* Mobile expandable full-width search overlay */}
-      {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex flex-col bg-background/98 backdrop-blur-xl">
-          <div className="flex items-center gap-2 border-b border-border/80 px-3 py-2.5">
-            <div className="relative flex-1 min-w-0">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <input
-                ref={mobileInputRef}
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search Class 9–12 chapters…"
-                aria-label="Search chapters across Class 9 to 12"
-                className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 grid size-7 place-items-center rounded-full text-muted-foreground hover:text-foreground"
-                >
-                  <X className="size-4" />
-                </button>
-              )}
+      {/* Mobile expandable full-width search overlay (portaled above header stacking context) */}
+      {mobileOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="md:hidden fixed inset-0 z-[100] flex flex-col bg-background/98 backdrop-blur-xl">
+            <div className="flex items-center gap-2 border-b border-border/80 px-3 py-2.5">
+              <div className="relative flex-1 min-w-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <input
+                  ref={mobileInputRef}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search Class 9–12 chapters…"
+                  aria-label="Search chapters across Class 9 to 12"
+                  className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 grid size-7 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="h-11 px-3 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground shrink-0"
+              >
+                Cancel
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              className="h-11 px-3 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground shrink-0"
-            >
-              Cancel
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto px-1">{renderResultsList()}</div>
-        </div>
-      )}
+            <div className="flex-1 overflow-y-auto px-1">{renderResultsList()}</div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -706,7 +706,7 @@ function ChapterPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 py-4 sm:py-6 min-w-0 pb-28 sm:pb-12 overflow-x-hidden">
+    <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 py-4 sm:py-6 min-w-0 pb-28 sm:pb-12 overflow-x-clip">
       {/* Staff Preview Mode Banner */}
       {isStaff && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-primary/40 bg-gradient-to-r from-primary/15 via-orange-500/10 to-amber-500/10 px-4 py-2.5 text-xs text-foreground shadow-xs">

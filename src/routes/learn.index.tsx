@@ -330,7 +330,7 @@ export default function LearnIndex() {
   }, [allSubjects, searchQuery, filteredChapters.length]);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-3 sm:px-6 py-4 sm:py-10 space-y-5 sm:space-y-8 min-w-0 max-w-full pb-28 sm:pb-12 overflow-x-hidden">
+    <div className="mx-auto w-full max-w-6xl px-3 sm:px-6 py-4 sm:py-10 space-y-5 sm:space-y-8 min-w-0 max-w-full pb-28 sm:pb-12 overflow-x-clip">
       {/* 1. Header Banner */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border/60 pb-6">
         <div className="space-y-2">

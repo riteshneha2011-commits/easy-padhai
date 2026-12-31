@@ -257,11 +257,11 @@ function RootComponent() {
       <AuthProvider>
         <AudioProvider>
           <RealtimeSyncBridge />
-          <div className="flex min-h-screen flex-col w-full max-w-[100vw] overflow-x-hidden">
+          <div className="flex min-h-screen flex-col w-full max-w-[100vw] overflow-x-clip">
             {!isFamilyRoute && <OnboardingGate />}
             {!isFamilyRoute && <SiteHeader />}
             {!isFamilyRoute && <InstallPwaBanner />}
-            <main className="flex-1 pb-32 md:pb-20 w-full max-w-full min-w-0 overflow-x-hidden">
+            <main className="flex-1 pb-32 md:pb-20 w-full max-w-full min-w-0 overflow-x-clip">
               {/* Required: nested routes render here. */}
               <Outlet />
             </main>
