@@ -76,11 +76,30 @@ export default function LearnIndex() {
   const navigate = useNavigate();
   const searchParams = useSearch({ strict: false }) as { class?: number; subject?: string; chapter?: string };
 
-  // Find requested subject from URL across the entire catalog (regardless of current active class)
+  // Find requested subject from URL. When ?class= is present, prefer matching inside that class
+  // (supporting UUID, exact slug, "<slug>-<class>", or subject name) so /learn?class=10&subject=science
+  // resolves to Class 10 Science rather than Class 9's bare "science" slug.
   const targetSubjectFromUrl = useMemo(() => {
-    if (!searchParams?.subject) return null;
-    return allSubjects.find((s) => s.id === searchParams.subject || s.slug === searchParams.subject) ?? null;
-  }, [allSubjects, searchParams?.subject]);
+    const raw = searchParams?.subject?.trim();
+    if (!raw) return null;
+    const rawLower = raw.toLowerCase();
+    const urlCls =
+      searchParams?.class && !Number.isNaN(Number(searchParams.class))
+        ? Number(searchParams.class)
+        : null;
+    if (urlCls && urlCls >= 9 && urlCls <= 12) {
+      const inClass = allSubjects.find(
+        (s) =>
+          s.class_level === urlCls &&
+          (s.id === raw ||
+            s.slug === raw ||
+            s.slug === `${rawLower}-${urlCls}` ||
+            s.name.toLowerCase() === rawLower),
+      );
+      if (inClass) return inClass;
+    }
+    return allSubjects.find((s) => s.id === raw || s.slug === raw) ?? null;
+  }, [allSubjects, searchParams?.subject, searchParams?.class]);
 
   // Determine the effective class level (public catalog is Class 9–12 only)
   const effectiveClass = useMemo(() => {
