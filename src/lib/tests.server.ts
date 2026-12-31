@@ -20,7 +20,7 @@ export async function getTestForAttempt(testId: string) {
 
   const { data: chapter } = await supabaseAdmin
     .from("chapters")
-    .select("slug, title")
+    .select("slug, title, subjects(class_level)")
     .eq("id", test.chapter_id)
     .maybeSingle();
 
@@ -30,8 +30,16 @@ export async function getTestForAttempt(testId: string) {
     .eq("test_id", testId)
     .order("order_index");
 
+  const chapterClass =
+    (chapter?.subjects as { class_level?: number | null } | null)?.class_level ?? null;
+
   return {
-    test: { ...test, chapterSlug: chapter?.slug ?? null, chapterTitle: chapter?.title ?? null },
+    test: {
+      ...test,
+      chapterSlug: chapter?.slug ?? null,
+      chapterTitle: chapter?.title ?? null,
+      classLevel: typeof chapterClass === "number" ? chapterClass : null,
+    },
     // correct_index and explanation are intentionally never sent before grading
     questions: (questions ?? []).map((q) => ({
       id: q.id,

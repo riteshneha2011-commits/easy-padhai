@@ -77,29 +77,50 @@ export default function LearnIndex() {
   const searchParams = useSearch({ strict: false }) as { class?: number; subject?: string; chapter?: string };
 
   // Find requested subject from URL. When ?class= is present, prefer matching inside that class
-  // (supporting UUID, exact slug, "<slug>-<class>", or subject name) so /learn?class=10&subject=science
-  // resolves to Class 10 Science rather than Class 9's bare "science" slug.
+  // (supporting UUID, exact slug, "<slug>-<class>", common aliases, or subject name)
+  // so /learn?class=10&subject=science -> Class 10 Science and ?class=12&subject=english -> English Core.
+  const SUBJECT_ALIASES: Record<string, string[]> = {
+    english: ["english-core", "english core", "english"],
+    hindi: ["hindi-core", "hindi core", "hindi"],
+    maths: ["mathematics", "math"],
+    math: ["mathematics", "maths"],
+    sst: ["social-science", "social science"],
+    bio: ["biology"],
+    chem: ["chemistry"],
+    phy: ["physics"],
+  };
+
   const targetSubjectFromUrl = useMemo(() => {
     const raw = searchParams?.subject?.trim();
     if (!raw) return null;
     const rawLower = raw.toLowerCase();
+    const aliasTargets = SUBJECT_ALIASES[rawLower] ?? [];
+    const matchesSubject = (s: (typeof allSubjects)[number], cls?: number | null) => {
+      const slugLower = (s.slug || "").toLowerCase();
+      const nameLower = (s.name || "").toLowerCase();
+      if (s.id === raw || slugLower === rawLower || nameLower === rawLower) return true;
+      if (cls && slugLower === `${rawLower}-${cls}`) return true;
+      if (aliasTargets.includes(slugLower) || aliasTargets.includes(nameLower)) return true;
+      if (cls && aliasTargets.some((a) => slugLower === `${a}-${cls}`)) return true;
+      return false;
+    };
+
     const urlCls =
       searchParams?.class && !Number.isNaN(Number(searchParams.class))
         ? Number(searchParams.class)
         : null;
     if (urlCls && urlCls >= 9 && urlCls <= 12) {
-      const inClass = allSubjects.find(
-        (s) =>
-          s.class_level === urlCls &&
-          (s.id === raw ||
-            s.slug === raw ||
-            s.slug === `${rawLower}-${urlCls}` ||
-            s.name.toLowerCase() === rawLower),
-      );
+      const inClass = allSubjects.find((s) => s.class_level === urlCls && matchesSubject(s, urlCls));
       if (inClass) return inClass;
     }
     return allSubjects.find((s) => s.id === raw || s.slug === raw) ?? null;
   }, [allSubjects, searchParams?.subject, searchParams?.class]);
+
+  const unknownSubjectParam = useMemo(() => {
+    const raw = searchParams?.subject?.trim();
+    if (!raw || targetSubjectFromUrl) return null;
+    return raw;
+  }, [searchParams?.subject, targetSubjectFromUrl]);
 
   // Determine the effective class level (public catalog is Class 9–12 only)
   const effectiveClass = useMemo(() => {
@@ -373,6 +394,22 @@ export default function LearnIndex() {
           </p>
         </div>
       </div>
+
+      {/* Unknown subject notice when ?subject= doesn't match any subject in this class */}
+      {unknownSubjectParam && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs sm:text-sm font-medium text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+          <span>
+            Subject &ldquo;{unknownSubjectParam}&rdquo; not found in {classLabel(effectiveClass)} — showing all chapters.
+          </span>
+          <button
+            type="button"
+            onClick={() => handleSubjectSelect("all")}
+            className="text-xs font-bold underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* 2. Resume Active Learning Banner (signed-in users only) */}
       {user && lastStudy && (

@@ -153,6 +153,7 @@ const KIND_META: Record<string, { icon: typeof Headphones; label: string }> = {
 
 function ChapterPage() {
   const { chapter, lessons, test, siblingChapters = [] } = Route.useLoaderData() as any;
+  const routeSearch = Route.useSearch();
   const { user, profile, isStaff, refresh, addCreditsAndXp } = useAuth();
   const audioPlayer = useAudioPlayer();
   const navigate = useNavigate();
@@ -1100,6 +1101,7 @@ function ChapterPage() {
               <LessonPanel
                 lesson={active}
                 chapterTest={test}
+                routeTab={routeSearch.tab}
                 isAlreadyUnlocked={Boolean(isStaff) || unlockedLessonIds.has(active.id)}
                 isFirstLesson={activeIndex === 0}
                 isUnlocksLoading={chapterUnlocksQuery.isLoading}
@@ -1280,6 +1282,7 @@ type ResourceTab = {
 function LessonPanel({
   lesson,
   chapterTest,
+  routeTab,
   isAlreadyUnlocked,
   isFirstLesson,
   isUnlocksLoading,
@@ -1310,7 +1313,8 @@ function LessonPanel({
   referralCode,
 }: {
   lesson: Lesson;
-  chapterTest?: { id: string; title: string; duration_minutes: number | null } | null;
+  chapterTest?: { id: string; title: string; duration_minutes: number | null; questionCount?: number } | null;
+  routeTab?: string;
   isAlreadyUnlocked: boolean;
   isFirstLesson: boolean;
   isUnlocksLoading: boolean;
@@ -2166,25 +2170,33 @@ function LessonPanel({
             ? "quiz"
             : "";
 
-  const urlTabParam =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("tab")
-      : null;
-  const initialTabKey =
-    urlTabParam && tabs.some((t) => t.key === urlTabParam) ? urlTabParam : defaultTabKey;
-  const [tabKey, setTabKey] = useState(initialTabKey);
+  const hasAnyPracticeTest = Boolean(lesson.test || chapterTest);
+  const normalizeTabParam = (raw?: string | null): string | null => {
+    if (!raw) return null;
+    const t = raw.trim().toLowerCase();
+    if (t === "quiz" || t === "practice") return hasAnyPracticeTest ? "quiz" : null;
+    if (t === "listen" || t === "audio") return tabs.some((x) => x.key === "audio") ? "audio" : null;
+    if (t === "watch" || t === "video") return tabs.some((x) => x.key === "video") ? "video" : null;
+    if (t === "revise" || t === "summary" || t === "notes" || t === "pdf") {
+      if (tabs.some((x) => x.key === "summary")) return "summary";
+      if (tabs.some((x) => x.key === "pdf")) return "pdf";
+    }
+    return tabs.some((x) => x.key === t) ? t : null;
+  };
+  const resolvedRouteTab =
+    normalizeTabParam(routeTab) ??
+    (typeof window !== "undefined"
+      ? normalizeTabParam(new URLSearchParams(window.location.search).get("tab"))
+      : null);
+  const [tabKey, setTabKey] = useState(resolvedRouteTab ?? defaultTabKey);
   useEffect(() => {
-    const param =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("tab")
-        : null;
-    if (param && tabs.some((t) => t.key === param)) {
-      setTabKey(param);
+    if (resolvedRouteTab) {
+      setTabKey(resolvedRouteTab);
     } else {
       setTabKey(defaultTabKey);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lesson.id, defaultTabKey]);
+  }, [lesson.id, defaultTabKey, routeTab]);
   const activeTab = tabs.find((t) => t.key === (tabKey || defaultTabKey)) ?? tabs[0] ?? null;
 
   const currentTabKey = activeTab?.key ?? defaultTabKey;
@@ -2492,6 +2504,9 @@ function LessonPanel({
                           {practiceTest.title}
                         </h4>
                         <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+                          {practiceTest.questionCount && practiceTest.questionCount > 0
+                            ? `${practiceTest.questionCount} ${practiceTest.questionCount === 1 ? "question" : "questions"} · `
+                            : ""}
                           Free · unlimited practice{userId ? "" : " with a free account"}. Instant scoring and step-by-step explanations after submission.
                         </p>
                       </div>

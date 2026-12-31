@@ -99,7 +99,16 @@ function TestPage() {
     if (data?.test?.id) {
       trackEvent("quiz_start", { chapter_slug: data.test.chapterSlug ?? undefined });
     }
-  }, [data?.test?.id, data?.test?.chapterSlug]);
+    const cls = data?.test?.classLevel;
+    if (typeof cls === "number" && cls >= 9 && cls <= 12 && typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem("easy-padhai-active-class") !== String(cls)) {
+          localStorage.setItem("easy-padhai-active-class", String(cls));
+          window.dispatchEvent(new Event("easy-padhai-class-changed"));
+        }
+      } catch {}
+    }
+  }, [data?.test?.id, data?.test?.chapterSlug, data?.test?.classLevel]);
 
   if (!user || isLoading) {
     return <div className="mx-auto max-w-3xl px-4 py-16 text-muted-foreground">Loading test…</div>;
