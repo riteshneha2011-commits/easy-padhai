@@ -195,12 +195,16 @@ export default function LearnIndex() {
 
   const handleSubjectSelect = (subId: string) => {
     setSelectedSubjectId(subId);
-    // Preserve scroll position on subject switch (P1-5)
+    const subSlug =
+      subId === "all"
+        ? undefined
+        : classSubjects.find((s) => s.id === subId)?.slug ?? subId;
+    // Preserve scroll position on subject switch (P1-5) and use readable subject slug (P2-8)
     void navigate({
       to: "/learn",
       search: {
         class: effectiveClass,
-        subject: subId === "all" ? undefined : subId,
+        subject: subSlug,
       } as any,
       replace: true,
       resetScroll: false,
@@ -671,7 +675,8 @@ export default function LearnIndex() {
               const isFullyDone = chapLessons.length > 0 && doneCount === chapLessons.length;
               const hasStarted = doneCount > 0;
               const hasAnyAudio = chapLessons.some((l: any) => Boolean(l.hasAudio));
-              const hasAnyVideo = chapLessons.some((l: any) => Boolean(l.hasVideo));
+              // Honest Video tag (P2-10): only tag chapters where L1 actually has video
+              const hasAnyVideo = Boolean(chapLessons[0]?.hasVideo);
               const hasAnyNotes = chapLessons.some((l: any) => Boolean(l.hasSummary || l.hasPdf));
               const hasQuiz = Boolean(chapter.testId) || chapLessons.some((l: any) => Boolean(l.hasQuiz));
               const isEmptyChapter =

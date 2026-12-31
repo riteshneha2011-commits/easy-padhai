@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
-import { Mail, MessageCircle, Youtube, Instagram, BookOpen } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Mail, MessageCircle, Youtube, Instagram, BookOpen, LogOut } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
 export const SITE_CONTACT = {
   whatsappNumber: "+91 70005 88028",
@@ -14,6 +15,14 @@ export const SITE_CONTACT = {
 } as const;
 
 export function SiteFooter() {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    void navigate({ to: "/" });
+  };
+
   return (
     <footer className="border-t border-border/70 bg-card/60 pt-10 pb-24 md:pb-10">
       <div className="mx-auto w-full max-w-6xl px-4 space-y-8">
@@ -50,11 +59,36 @@ export function SiteFooter() {
                   Free Access &amp; Study Coins
                 </Link>
               </li>
-              <li>
-                <Link to="/auth" className="hover:text-primary transition-colors">
-                  Sign In / Create Account
-                </Link>
-              </li>
+              {user ? (
+                <>
+                  <li>
+                    <Link to="/dashboard" className="hover:text-primary transition-colors">
+                      My Progress
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/revision" className="hover:text-primary transition-colors">
+                      Revision Center
+                    </Link>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      className="inline-flex items-center gap-1.5 hover:text-destructive transition-colors"
+                    >
+                      <LogOut className="size-3.5 shrink-0" />
+                      <span>Sign Out</span>
+                    </button>
+                  </li>
+                </>
+              ) : (
+                <li>
+                  <Link to="/auth" className="hover:text-primary transition-colors">
+                    Sign In / Create Account
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
 

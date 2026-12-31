@@ -94,13 +94,14 @@ type Lesson = {
   isFree: boolean;
   scheduled_at?: string | null;
   isScheduled?: boolean;
-  test?: { id: string; title: string; duration_minutes: number | null } | null;
+  test?: { id: string; title: string; duration_minutes: number | null; questionCount?: number } | null;
 };
 
 
 export const Route = createFileRoute("/learn/$slug")({
   validateSearch: (search: Record<string, unknown>) => ({
     lesson: (search.lesson as string) || undefined,
+    tab: (search.tab as string) || undefined,
     autoplay: search.autoplay === "true" || search.autoplay === true ? "true" : undefined,
     shared: search.shared === "1" || search.shared === "true" || search.shared === true ? "1" : undefined,
     ref: (search.ref as string) || undefined,
@@ -162,6 +163,18 @@ function ChapterPage() {
     staleTime: 60_000,
   });
   const classLevelForChapter = chapter.subjects?.class_level ?? DEFAULT_CLASS_LEVEL;
+  // Nit 5: Immediately sync stored active class to the opened chapter's class so header pill never lags
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (classLevelForChapter < 9 || classLevelForChapter > 12) return;
+    try {
+      const current = localStorage.getItem("easy-padhai-active-class");
+      if (current !== String(classLevelForChapter)) {
+        localStorage.setItem("easy-padhai-active-class", String(classLevelForChapter));
+        window.dispatchEvent(new Event("easy-padhai-class-changed"));
+      }
+    } catch {}
+  }, [classLevelForChapter]);
   const classSubjectsForDrawer = (catalogQuery.data ?? []).filter(
     (s) => s.class_level === classLevelForChapter && (s.chapters?.length ?? 0) > 0,
   );
@@ -756,7 +769,7 @@ function ChapterPage() {
               <ChevronRight className="size-3.5 text-muted-foreground/50 shrink-0" />
               <Link
                 to="/learn"
-                search={{ class: classLevelForChapter, subject: chapter.subject_id } as any}
+                search={{ class: classLevelForChapter, subject: chapter.subjects?.slug ?? chapter.subject_id } as any}
                 className="font-semibold text-muted-foreground hover:text-primary transition-colors whitespace-nowrap"
               >
                 {chapter.subjects.name}
@@ -1216,48 +1229,8 @@ function ChapterPage() {
         </main>
       </div>
 
-      {/* Floating Mobile Bottom Mini-Bar for Zero-Scroll Next/Prev (Elevated to avoid bottom nav bar) */}
-      <div className="lg:hidden fixed bottom-20 inset-x-0 z-20 flex justify-center px-4 pointer-events-none pb-[env(safe-area-inset-bottom)]">
-        <div className="pointer-events-auto bg-card/95 backdrop-blur-md border border-border/80 shadow-lg rounded-full px-3 py-1.5 flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={prevLesson === null}
-            onClick={() => prevLesson && handleSelectLesson(prevLesson.id)}
-            className="rounded-full text-xs h-7 px-2 font-semibold"
-          >
-            <ChevronLeft className="size-3.5 mr-0.5" /> Prev
-          </Button>
-          <span className="text-[11px] font-bold text-foreground px-1.5 border-x border-border/60">
-            {activeIndex + 1} of {lessons.length}
-          </span>
-          {nextLesson ? (
-            <Button
-              size="sm"
-              onClick={() => handleSelectLesson(nextLesson.id)}
-              className="rounded-full text-xs h-7 px-3 font-bold bg-primary text-primary-foreground shadow-xs"
-            >
-              Next <ChevronRight className="size-3.5 ml-0.5" />
-            </Button>
-          ) : test ? (
-            <Button
-              size="sm"
-              onClick={() => (user ? navigate({ to: "/test/$testId", params: { testId: test.id } }) : navigate({ to: "/auth" }))}
-              className="rounded-full text-xs h-7 px-3 font-bold bg-primary text-primary-foreground shadow-glow"
-            >
-              <Sparkles className="size-3 mr-1" /> Quiz
-            </Button>
-          ) : targetNextChapter ? (
-            <Button
-              size="sm"
-              onClick={() => handleAdvanceToNextChapter(targetNextChapter)}
-              className="rounded-full text-xs h-7 px-3 font-bold bg-primary text-primary-foreground shadow-xs"
-            >
-              Next Ch <ChevronRight className="size-3.5 ml-0.5" />
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      {/* P2-6: Floating mobile bottom Prev/Next pill removed so it never overlaps the mini-player or lesson content;
+          Prev/Next remains cleanly accessible in both the top sticky bar and the in-card Sequential Navigation Bar. */}
 
       <VictoryModal
         open={victoryOpen}
@@ -2102,7 +2075,11 @@ function LessonPanel({
       key: "quiz",
       label: "Quick Quiz",
       icon: Sparkles,
-      hint: locked ? "Unlock this lecture to take the quiz" : "Test this lecture's concepts with 3-5 MCQs",
+      hint: locked
+        ? "Unlock this lecture to take the quiz"
+        : lesson.test?.questionCount
+        ? `Test this lecture's concepts with ${lesson.test.questionCount} ${lesson.test.questionCount === 1 ? "question" : "questions"}`
+        : "Test this lecture's concepts with interactive MCQs",
       render: () => {
         if (locked) {
           return (
@@ -2154,7 +2131,9 @@ function LessonPanel({
                 {lesson.test?.title || "Lesson Quick Quiz"}
               </h4>
               <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-                Test your understanding of this lecture immediately with interactive MCQs.
+                {lesson.test?.questionCount
+                  ? `${lesson.test.questionCount} interactive ${lesson.test.questionCount === 1 ? "question" : "questions"} with instant explanations.`
+                  : "Test your understanding of this lecture immediately with interactive MCQs."}
               </p>
             </div>
             <Button
@@ -2187,9 +2166,24 @@ function LessonPanel({
             ? "quiz"
             : "";
 
-  const [tabKey, setTabKey] = useState(defaultTabKey);
+  const urlTabParam =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("tab")
+      : null;
+  const initialTabKey =
+    urlTabParam && tabs.some((t) => t.key === urlTabParam) ? urlTabParam : defaultTabKey;
+  const [tabKey, setTabKey] = useState(initialTabKey);
   useEffect(() => {
-    setTabKey(defaultTabKey);
+    const param =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("tab")
+        : null;
+    if (param && tabs.some((t) => t.key === param)) {
+      setTabKey(param);
+    } else {
+      setTabKey(defaultTabKey);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id, defaultTabKey]);
   const activeTab = tabs.find((t) => t.key === (tabKey || defaultTabKey)) ?? tabs[0] ?? null;
 

@@ -180,12 +180,12 @@ export function SiteHeader() {
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
                   to="/wallet"
-                  className="flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 sm:px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300 shadow-sm transition-colors hover:bg-amber-500/25 shrink-0"
+                  className="hidden sm:flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300 shadow-sm transition-colors hover:bg-amber-500/25 shrink-0"
                   title="My Credits Balance"
                 >
                   <Coins className="size-3.5 text-amber-500" />
                   <span>{wallet?.credits ?? profile?.credits ?? 0}</span>
-                  <span className="hidden sm:inline">Credits</span>
+                  <span className="hidden md:inline">Credits</span>
                 </Link>
 
                 <div className="hidden xl:flex items-center gap-1 rounded-full border border-orange-500/40 bg-orange-500/15 px-2.5 py-1 text-xs font-bold text-orange-700 dark:text-orange-300 shadow-sm shrink-0"
@@ -195,23 +195,26 @@ export function SiteHeader() {
                   <span>{wallet?.totalXp ?? profile?.total_xp ?? 0} XP</span>
                 </div>
 
-                {/* Notification Bell */}
-                <NotificationBell />
+                {/* Notification Bell (moved into drawer on < sm to declutter 390px header) */}
+                <div className="hidden sm:inline-flex">
+                  <NotificationBell />
+                </div>
 
                 <div className="hidden sm:inline-flex">
                   <ThemeToggle />
                 </div>
 
-                {/* Profile Drawer Trigger Avatar */}
+                {/* Profile Drawer Trigger Avatar (>=44px tap area on mobile) */}
                 <button
                   onClick={() => setOpen(true)}
-                  className="hidden sm:flex items-center gap-2 rounded-full border border-border/80 bg-secondary/60 hover:bg-secondary p-1 pr-2.5 transition-all shadow-xs shrink-0"
-                  title="Open Navigation &amp; Profile"
+                  aria-label="Open Profile & Menu"
+                  className="flex items-center gap-2 rounded-full border border-border/80 bg-secondary/60 hover:bg-secondary p-1 sm:pr-2.5 transition-all shadow-xs shrink-0 min-h-[40px] min-w-[40px] justify-center"
+                  title="Open Navigation & Profile"
                 >
                   <div className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground font-bold text-xs">
                     {profile?.full_name ? profile.full_name[0].toUpperCase() : "S"}
                   </div>
-                  <span className="text-xs font-bold text-foreground max-w-[85px] truncate">
+                  <span className="hidden sm:inline text-xs font-bold text-foreground max-w-[85px] truncate">
                     {profile?.full_name?.split(" ")[0] || "Menu"}
                   </span>
                 </button>
@@ -277,15 +280,20 @@ export function SiteHeader() {
             {/* Profile / Student Card */}
             {user ? (
               <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2.5 shadow-xs">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary font-bold text-xs">
-                    {profile?.full_name ? profile.full_name[0].toUpperCase() : "S"}
+                <div className="flex items-center gap-2.5 min-w-0 justify-between">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-primary font-bold text-xs">
+                      {profile?.full_name ? profile.full_name[0].toUpperCase() : "S"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-xs font-bold text-foreground truncate">
+                        {profile?.full_name || "Student"}
+                      </h4>
+                      <p className="text-[10px] text-muted-foreground truncate">{profile?.phone || user.email}</p>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-bold text-foreground truncate">
-                      {profile?.full_name || "Student"}
-                    </h4>
-                    <p className="text-[10px] text-muted-foreground truncate">{profile?.phone || user.email}</p>
+                  <div className="sm:hidden shrink-0">
+                    <NotificationBell />
                   </div>
                 </div>
 

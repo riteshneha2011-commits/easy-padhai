@@ -27,11 +27,12 @@ export function GlobalSearch({ className }: { className?: string }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const { data: catalogSubjects } = useQuery({
+  const { data: catalogSubjects, isLoading, isFetching } = useQuery({
     queryKey: ["catalog"],
     queryFn: () => getCatalog(),
     staleTime: 60_000,
   });
+  const isCatalogLoading = isLoading || (!catalogSubjects && isFetching);
 
   // Strictly Class 9–12 only (public catalog)
   const results = useMemo<SearchHit[]>(() => {
@@ -133,6 +134,13 @@ export function GlobalSearch({ className }: { className?: string }) {
       return (
         <p className="px-3 py-4 text-center text-xs text-muted-foreground">
           Search chapters or lectures across Class 9–12 (e.g. &ldquo;Integrals&rdquo;, &ldquo;Electricity&rdquo;).
+        </p>
+      );
+    }
+    if (isCatalogLoading || !catalogSubjects) {
+      return (
+        <p className="px-3 py-4 text-center text-xs text-muted-foreground animate-pulse">
+          Searching…
         </p>
       );
     }

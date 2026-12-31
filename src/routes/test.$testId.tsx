@@ -249,7 +249,9 @@ function TestPage() {
       void navigate({
         to: "/learn/$slug",
         params: { slug: data.test.chapterSlug },
-        search: linkedLessonId ? ({ lesson: linkedLessonId } as any) : ({} as any),
+        search: linkedLessonId
+          ? ({ lesson: linkedLessonId, tab: "quiz" } as any)
+          : ({ tab: "quiz" } as any),
       });
     } else {
       void navigate({ to: "/learn" });

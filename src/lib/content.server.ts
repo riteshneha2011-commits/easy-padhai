@@ -287,6 +287,7 @@ export async function fetchChapterBySlug(slug: string) {
         id: chapterTestRecord.id,
         title: chapterTestRecord.title,
         duration_minutes: chapterTestRecord.duration_minutes,
+        questionCount: chapterTestRecord.questions?.length ?? 0,
       }
     : null;
 
@@ -311,7 +312,14 @@ export async function fetchChapterBySlug(slug: string) {
       hasVideo: Boolean(video_url),
       hasPdf: Boolean(pdf_url),
       isFree: rest.id === firstId && !sched.isScheduled,
-      test: lessonTest ? { id: lessonTest.id, title: lessonTest.title, duration_minutes: lessonTest.duration_minutes } : null,
+      test: lessonTest
+        ? {
+            id: lessonTest.id,
+            title: lessonTest.title,
+            duration_minutes: lessonTest.duration_minutes,
+            questionCount: lessonTest.questions?.length ?? 0,
+          }
+        : null,
     };
   });
 

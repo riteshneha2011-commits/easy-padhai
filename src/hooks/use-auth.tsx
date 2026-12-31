@@ -7,6 +7,7 @@ import { startSession } from "@/lib/credits.functions";
 import { getMyProfile } from "@/lib/profile.functions";
 import { REF_STORAGE_KEY } from "@/lib/credits";
 import { soundFx } from "@/lib/sound-effects";
+import { trackEvent } from "@/lib/analytics";
 
 export type AppRole = "admin" | "teacher" | "student";
 
@@ -81,11 +82,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [load]);
 
-  // Daily credit bonus + referral attachment, once per signed-in session.
+  // Daily credit bonus + referral attachment + first-time Google OAuth signup GA4 event, once per session.
   useEffect(() => {
     const userId = session?.user?.id;
     if (!userId || bootstrapped.current === userId) return;
     bootstrapped.current = userId;
+
+    // Detect first-time Google OAuth signup (not returning login) with zero PII in params
+    try {
+      const u = session.user;
+      const isGoogle =
+        u.app_metadata?.provider === "google" ||
+        (Array.isArray(u.identities) && u.identities.some((id) => id.provider === "google"));
+      const createdMs = u.created_at ? Date.parse(u.created_at) : 0;
+      const lastSignInMs = u.last_sign_in_at ? Date.parse(u.last_sign_in_at) : 0;
+      const isFirstSignIn = createdMs > 0 && lastSignInMs > 0 && Math.abs(lastSignInMs - createdMs) < 60_000;
+      const signupFlagKey = `ep_ga_signup_done_${userId}`;
+      if (isGoogle && isFirstSignIn && typeof window !== "undefined" && !localStorage.getItem(signupFlagKey)) {
+        localStorage.setItem(signupFlagKey, "1");
+        trackEvent("signup_complete");
+      }
+    } catch {
+      /* non-critical */
+    }
 
     const refCode = typeof window === "undefined" ? null : window.localStorage.getItem(REF_STORAGE_KEY);
 
