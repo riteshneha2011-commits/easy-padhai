@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ClassSwitcher } from "@/components/class-switcher";
+import { GlobalSearch } from "@/components/global-search";
 import { getWallet } from "@/lib/credits.functions";
 import { cn } from "@/lib/utils";
 import { soundFx } from "@/lib/sound-effects";
@@ -169,6 +170,9 @@ export function SiteHeader() {
 
           {/* Right Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Global Class 9–12 Search */}
+            <GlobalSearch />
+
             {/* Mobile Class Switcher (only on study/curriculum routes) */}
             {showClassSwitcher && <ClassSwitcher className="sm:hidden" />}
 

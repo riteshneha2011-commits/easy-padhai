@@ -17,6 +17,8 @@ import { ThemeProvider } from "@/hooks/use-theme";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { OnboardingGate } from "@/components/onboarding-gate";
+import { AudioProvider } from "@/hooks/use-audio-player";
+import { MiniPlayer } from "@/components/mini-player";
 import { useRealtimeContentSync } from "@/hooks/use-realtime-content";
 import { Toaster } from "@/components/ui/sonner";
 import { InstallPwaBanner } from "@/components/install-pwa-button";
@@ -253,18 +255,21 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
       <AuthProvider>
-        <RealtimeSyncBridge />
-        <div className="flex min-h-screen flex-col w-full max-w-[100vw] overflow-x-hidden">
-          {!isFamilyRoute && <OnboardingGate />}
-          {!isFamilyRoute && <SiteHeader />}
-          {!isFamilyRoute && <InstallPwaBanner />}
-          <main className="flex-1 pb-20 md:pb-0 w-full max-w-full min-w-0 overflow-x-hidden">
-            {/* Required: nested routes render here. */}
-            <Outlet />
-          </main>
-          {!isFamilyRoute && <SiteFooter />}
-        </div>
-        <Toaster position="top-center" richColors />
+        <AudioProvider>
+          <RealtimeSyncBridge />
+          <div className="flex min-h-screen flex-col w-full max-w-[100vw] overflow-x-hidden">
+            {!isFamilyRoute && <OnboardingGate />}
+            {!isFamilyRoute && <SiteHeader />}
+            {!isFamilyRoute && <InstallPwaBanner />}
+            <main className="flex-1 pb-32 md:pb-20 w-full max-w-full min-w-0 overflow-x-hidden">
+              {/* Required: nested routes render here. */}
+              <Outlet />
+            </main>
+            {!isFamilyRoute && <MiniPlayer />}
+            {!isFamilyRoute && <SiteFooter />}
+          </div>
+          <Toaster position="top-center" richColors />
+        </AudioProvider>
       </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

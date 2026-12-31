@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery, queryOptions } from "@tanstack/react-query";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -30,6 +30,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useActiveClass } from "@/hooks/use-active-class";
 import { ClassSwitcher } from "@/components/class-switcher";
 import { getComingSoonSubjects, cleanPlainDescription } from "@/lib/coming-soon-subjects";
+import { getLastStudy, LAST_STUDY_EVENT, type LastStudyRecord } from "@/lib/last-study";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -147,62 +148,40 @@ export default function LearnIndex() {
   });
 
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  // Persistent last study session & PWA auto-resume
-  const [lastStudy, setLastStudy] = useState<{
-    slug: string;
-    chapterId: string;
-    chapterTitle: string;
-    subjectName?: string;
-    lessonId: string;
-    lessonTitle?: string;
-    updatedAt: number;
-  } | null>(null);
+  // Persistent last study session (unified single source of truth shared with Progress page)
+  const [lastStudy, setLastStudy] = useState<LastStudyRecord | null>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try {
-      const raw = localStorage.getItem("easypadhai_last_study");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const matchesClass = parsed?.classLevel ? parsed.classLevel === activeClass : true;
-        const existsInClass = classSubjects.some((s) =>
-          s.chapters?.some((c) => c.slug === parsed?.slug || c.id === parsed?.chapterId),
-        );
-        if (
-          matchesClass &&
-          existsInClass &&
-          parsed?.slug &&
-          parsed?.lessonId &&
-          Date.now() - (parsed.updatedAt || 0) < 30 * 86400 * 1000
-        ) {
-          setLastStudy(parsed);
-
-          // If launched in PWA standalone mode
-          const isStandalone =
-            window.matchMedia("(display-mode: standalone)").matches ||
-            (window.navigator as any).standalone === true;
-
-          const hasRedirectedThisSession = sessionStorage.getItem("easypadhai_pwa_auto_resumed");
-          if (isStandalone && !hasRedirectedThisSession) {
-            sessionStorage.setItem("easypadhai_pwa_auto_resumed", "true");
-            void navigate({
-              to: "/learn/$slug",
-              params: { slug: parsed.slug },
-              search: { lesson: parsed.lessonId } as any,
-            });
-          }
-        } else {
-          setLastStudy(null);
+    const syncLastStudy = () => {
+      const record = getLastStudy(user?.id);
+      setLastStudy(record);
+      if (record) {
+        const isStandalone =
+          window.matchMedia("(display-mode: standalone)").matches ||
+          (window.navigator as any).standalone === true;
+        const hasRedirectedThisSession = sessionStorage.getItem("easypadhai_pwa_auto_resumed");
+        if (isStandalone && !hasRedirectedThisSession) {
+          sessionStorage.setItem("easypadhai_pwa_auto_resumed", "true");
+          void navigate({
+            to: "/learn/$slug",
+            params: { slug: record.slug },
+            search: { lesson: record.lessonId } as any,
+          });
         }
-      } else {
-        setLastStudy(null);
       }
-    } catch (e) {
-      console.warn("[LearnIndex] Could not parse last study record:", e);
-      setLastStudy(null);
-    }
-  }, [navigate, activeClass, classSubjects]);
+    };
+    syncLastStudy();
+    window.addEventListener(LAST_STUDY_EVENT, syncLastStudy);
+    window.addEventListener("storage", syncLastStudy);
+    return () => {
+      window.removeEventListener(LAST_STUDY_EVENT, syncLastStudy);
+      window.removeEventListener("storage", syncLastStudy);
+    };
+  }, [navigate, user?.id]);
 
   // Reset subject filter to "All Subjects" whenever the active class changes,
   // unless the URL explicitly specifies a ?subject= that belongs to this class.
@@ -216,6 +195,7 @@ export default function LearnIndex() {
 
   const handleSubjectSelect = (subId: string) => {
     setSelectedSubjectId(subId);
+    // Preserve scroll position on subject switch (P1-5)
     void navigate({
       to: "/learn",
       search: {
@@ -223,11 +203,19 @@ export default function LearnIndex() {
         subject: subId === "all" ? undefined : subId,
       } as any,
       replace: true,
+      resetScroll: false,
     });
   };
 
+  // Auto-scroll selected subject chip into view
+  useEffect(() => {
+    const el = chipRefs.current[selectedSubjectId];
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }, [selectedSubjectId]);
+
   // User progress tracking across lessons
-  const { user } = useAuth();
   const completedQuery = useQuery({
     queryKey: ["user-completed-lessons", user?.id],
     queryFn: () => getUserCompletedLessons(),
@@ -276,6 +264,11 @@ export default function LearnIndex() {
     return Atom;
   }
 
+  const selectedSubject = useMemo(
+    () => classSubjects.find((s) => s.id === selectedSubjectId) ?? null,
+    [classSubjects, selectedSubjectId],
+  );
+
   // Filtered chapters for visual grid
   const filteredChapters = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -301,6 +294,40 @@ export default function LearnIndex() {
         })),
     );
   }, [classSubjects, selectedSubjectId, searchQuery]);
+
+  // Cross-scope matches when inline filter finds nothing in current class+subject (P1-4)
+  const crossScopeMatches = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query || filteredChapters.length > 0) return [];
+    const hits: Array<{
+      id: string;
+      slug: string;
+      title: string;
+      subjectId: string;
+      subjectName: string;
+      classLevel: number;
+    }> = [];
+    for (const sub of allSubjects) {
+      if (sub.class_level < 9 || sub.class_level > 12) continue;
+      for (const chap of sub.chapters ?? []) {
+        if (
+          chap.title.toLowerCase().includes(query) ||
+          chap.slug.toLowerCase().includes(query) ||
+          (chap.lessons ?? []).some((l) => l.title.toLowerCase().includes(query))
+        ) {
+          hits.push({
+            id: chap.id,
+            slug: chap.slug,
+            title: chap.title,
+            subjectId: sub.id,
+            subjectName: sub.name,
+            classLevel: sub.class_level,
+          });
+        }
+      }
+    }
+    return hits.slice(0, 6);
+  }, [allSubjects, searchQuery, filteredChapters.length]);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 sm:px-6 py-4 sm:py-10 space-y-5 sm:space-y-8 min-w-0 max-w-full pb-28 sm:pb-12 overflow-x-hidden">
@@ -527,37 +554,44 @@ export default function LearnIndex() {
       {/* 5. Modern Unified Curriculum Hub (When Chapters Exist) */}
       {!isClassComingSoon && (
         <div className="space-y-6">
-          {/* Visual Subject Selection Carousel / Pills */}
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Layers className="size-3.5 text-primary" /> Select Subject
+          {/* Sticky Subject Selection Bar (P1-5) */}
+          <div className="sticky top-16 z-20 -mx-3 sm:-mx-6 px-3 sm:px-6 py-2.5 bg-background/95 backdrop-blur-md border-b border-border/60 shadow-2xs flex flex-col gap-2">
+            <div className="flex items-center justify-between px-0.5 gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 shrink-0">
+                <Layers className="size-3.5 text-primary" />
+                {selectedSubject ? selectedSubject.name : "Select Subject"}
               </span>
-              <span className="text-xs text-muted-foreground font-semibold">
-                {liveChaptersInClass} {liveChaptersInClass === 1 ? "Live Chapter" : "Live Chapters"}
-                {comingSoonChaptersInClass > 0 ? ` · ${comingSoonChaptersInClass} Coming Soon` : ""}
+              <span className="text-xs text-foreground font-bold truncate">
+                {selectedSubject
+                  ? `${filteredChapters.length} ${filteredChapters.length === 1 ? "chapter" : "chapters"} · ${selectedSubject.name}`
+                  : `${liveChaptersInClass} ${liveChaptersInClass === 1 ? "Live Chapter" : "Live Chapters"}${comingSoonChaptersInClass > 0 ? ` · ${comingSoonChaptersInClass} Coming Soon` : ""}`}
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-2 w-full">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-2 pb-0.5 w-full">
               <button
+                ref={(el) => {
+                  chipRefs.current["all"] = el;
+                }}
                 type="button"
                 onClick={() => handleSubjectSelect("all")}
                 className={cn(
-                  "flex-1 min-w-[130px] sm:flex-initial sm:min-w-0 inline-flex items-center justify-between sm:justify-start gap-2 rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold transition-all border shadow-xs",
+                  "shrink-0 inline-flex items-center gap-2 rounded-full px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold transition-all border min-h-[40px]",
                   selectedSubjectId === "all"
-                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                    : "bg-card text-muted-foreground border-border/80 hover:border-primary/40 hover:text-foreground"
+                    ? "bg-primary text-primary-foreground border-primary shadow-md ring-2 ring-primary/25"
+                    : "bg-card text-muted-foreground border-border/80 hover:border-primary/40 hover:text-foreground",
                 )}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <BookOpen className="size-4 shrink-0" />
-                  <span className="truncate">All Subjects</span>
-                </div>
-                <span className={cn(
-                  "rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0",
-                  selectedSubjectId === "all" ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"
-                )}>
+                <BookOpen className="size-3.5 shrink-0" />
+                <span className="whitespace-nowrap">All Subjects</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold shrink-0",
+                    selectedSubjectId === "all"
+                      ? "bg-primary-foreground/25 text-primary-foreground"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
                   {totalChaptersInClass}
                 </span>
               </button>
@@ -570,23 +604,28 @@ export default function LearnIndex() {
                 return (
                   <button
                     key={sub.id}
+                    ref={(el) => {
+                      chipRefs.current[sub.id] = el;
+                    }}
                     type="button"
                     onClick={() => handleSubjectSelect(sub.id)}
                     className={cn(
-                      "flex-1 min-w-[130px] sm:flex-initial sm:min-w-0 inline-flex items-center justify-between sm:justify-start gap-2 rounded-2xl px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold transition-all border shadow-xs",
+                      "shrink-0 inline-flex items-center gap-2 rounded-full px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold transition-all border min-h-[40px]",
                       isSelected
-                        ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                        : "bg-card text-muted-foreground border-border/80 hover:border-primary/40 hover:text-foreground"
+                        ? "bg-primary text-primary-foreground border-primary shadow-md ring-2 ring-primary/25"
+                        : "bg-card text-muted-foreground border-border/80 hover:border-primary/40 hover:text-foreground",
                     )}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <SubIcon className="size-4 shrink-0" />
-                      <span className="truncate">{sub.name}</span>
-                    </div>
-                    <span className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-extrabold shrink-0",
-                      isSelected ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"
-                    )}>
+                    <SubIcon className="size-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">{sub.name}</span>
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold shrink-0",
+                        isSelected
+                          ? "bg-primary-foreground/25 text-primary-foreground"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
                       {chapCount}
                     </span>
                   </button>
@@ -812,12 +851,37 @@ export default function LearnIndex() {
           </div>
 
           {filteredChapters.length === 0 && (
-            <div className="rounded-3xl border border-dashed border-border/80 p-12 text-center text-muted-foreground space-y-3">
+            <div className="rounded-3xl border border-dashed border-border/80 p-8 sm:p-12 text-center text-muted-foreground space-y-4">
               <BookOpen className="size-10 mx-auto text-muted-foreground/50" />
-              <p className="text-base font-bold text-foreground">No matching chapters found</p>
-              <p className="text-xs max-w-sm mx-auto">
-                No chapters matched "{searchQuery}". Try searching for another topic or clear the filter.
-              </p>
+              <div className="space-y-1">
+                <p className="text-base font-bold text-foreground">
+                  {crossScopeMatches.length > 0
+                    ? `Not in ${selectedSubject?.name ?? `Class ${effectiveClass}`} — found elsewhere`
+                    : "No matching chapters found"}
+                </p>
+                <p className="text-xs max-w-sm mx-auto">
+                  {crossScopeMatches.length > 0
+                    ? `"${searchQuery.trim()}" matched ${crossScopeMatches.length} ${crossScopeMatches.length === 1 ? "chapter" : "chapters"} in other Class 9–12 subjects:`
+                    : `No chapters matched "${searchQuery}". Try searching for another topic or clear the filter.`}
+                </p>
+              </div>
+              {crossScopeMatches.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-2 max-w-xl mx-auto pt-1">
+                  {crossScopeMatches.map((m) => (
+                    <Button
+                      key={m.id}
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full text-xs font-bold border-primary/40 text-foreground hover:bg-primary/10 min-h-[38px]"
+                    >
+                      <Link to="/learn/$slug" params={{ slug: m.slug }}>
+                        {m.title} — {m.subjectName} (Class {m.classLevel}) →
+                      </Link>
+                    </Button>
+                  ))}
+                </div>
+              )}
               <Button
                 variant="outline"
                 size="sm"

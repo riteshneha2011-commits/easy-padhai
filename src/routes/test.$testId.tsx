@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Bookmark, CheckCircle2, XCircle, Sparkles, Flame, Trophy, Share2 } from "lucide-react";
+import { ArrowLeft, Bookmark, CheckCircle2, XCircle, Sparkles, Flame, Trophy, Share2, X } from "lucide-react";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
 import { getTest, submitAttempt } from "@/lib/tests.functions";
@@ -10,6 +10,11 @@ import { saveQuestion } from "@/lib/revision.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { soundFx } from "@/lib/sound-effects";
 import { trackEvent } from "@/lib/analytics";
+import {
+  clearInProgressQuiz,
+  getInProgressQuiz,
+  saveInProgressQuiz,
+} from "@/lib/in-progress-quiz";
 import { VictoryModal } from "@/components/victory-modal";
 import { MathText } from "@/components/markdown-renderer";
 import { Button } from "@/components/ui/button";
@@ -53,6 +58,18 @@ function TestPage() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [victoryOpen, setVictoryOpen] = useState(false);
+  const [restoredForTest, setRestoredForTest] = useState<string | null>(null);
+
+  // Restore unfinished attempt answers if returning to resume (P1-7)
+  useEffect(() => {
+    if (!user || !testId || restoredForTest === testId) return;
+    const savedAttempt = getInProgressQuiz(testId, user.id);
+    if (savedAttempt && savedAttempt.answers && Object.keys(savedAttempt.answers).length > 0) {
+      setAnswers(savedAttempt.answers);
+      toast.info(`Resumed your in-progress quiz (${savedAttempt.answeredCount}/${savedAttempt.totalQuestions} answered).`);
+    }
+    setRestoredForTest(testId);
+  }, [user, testId, restoredForTest]);
 
 
   async function handleSave(questionId: string, selected: number | null) {
@@ -223,11 +240,27 @@ function TestPage() {
 
   const q = questions[index];
   const answered = Object.keys(answers).length;
+  const linkedLessonId = data.test.description?.startsWith("lesson:")
+    ? data.test.description.slice(7).split("|")[0]?.trim() || null
+    : null;
+
+  const handleExitToLesson = () => {
+    if (data.test.chapterSlug) {
+      void navigate({
+        to: "/learn/$slug",
+        params: { slug: data.test.chapterSlug },
+        search: linkedLessonId ? ({ lesson: linkedLessonId } as any) : ({} as any),
+      });
+    } else {
+      void navigate({ to: "/learn" });
+    }
+  };
 
   async function finish() {
     setBusy(true);
     try {
       const res = await submit({ data: { testId, answers } });
+      clearInProgressQuiz(testId, user?.id);
       setResult(res);
       await refresh();
       window.scrollTo({ top: 0 });
@@ -257,7 +290,28 @@ function TestPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-10">
+    <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:py-10 pb-28 sm:pb-12">
+      {/* Quiz Exit Header (P1-7) */}
+      <div className="mb-4 flex items-center justify-between gap-2 pb-3 border-b border-border/60">
+        <button
+          type="button"
+          onClick={handleExitToLesson}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 py-2 text-xs sm:text-sm font-bold text-foreground hover:bg-secondary hover:border-primary/40 transition-colors min-h-[44px]"
+        >
+          <ArrowLeft className="size-4 shrink-0" />
+          <span>Back to {linkedLessonId ? "lesson" : "chapter"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleExitToLesson}
+          aria-label="Close quiz and return to lesson"
+          title="Close quiz"
+          className="grid size-11 place-items-center rounded-full border border-border/80 bg-card text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors shrink-0"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+
       <p className="text-sm text-muted-foreground">{data.test.chapterTitle}</p>
       <h1 className="font-display text-2xl font-bold tracking-tight">{data.test.title}</h1>
 
@@ -280,7 +334,24 @@ function TestPage() {
                 type="button"
                 onClick={() => {
                   soundFx.playClick();
-                  setAnswers((a) => ({ ...a, [q.id]: oi }));
+                  setAnswers((a) => {
+                    const next = { ...a, [q.id]: oi };
+                    saveInProgressQuiz(
+                      {
+                        testId,
+                        testTitle: data.test.title,
+                        chapterSlug: data.test.chapterSlug,
+                        chapterTitle: data.test.chapterTitle,
+                        lessonId: linkedLessonId,
+                        answeredCount: Object.keys(next).length,
+                        totalQuestions: questions.length,
+                        answers: next,
+                        updatedAt: Date.now(),
+                      },
+                      user?.id,
+                    );
+                    return next;
+                  });
                 }}
                 className={cn(
                   "w-full rounded-2xl border border-border px-4 py-3 text-left text-sm transition-colors hover:bg-secondary",

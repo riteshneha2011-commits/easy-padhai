@@ -50,7 +50,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { getChapter } from "@/lib/content.functions";
+import { getChapter, getCatalog } from "@/lib/content.functions";
+import { saveLastStudy } from "@/lib/last-study";
+import { useAudioPlayer } from "@/hooks/use-audio-player";
 import { completeLesson, getChapterProgress } from "@/lib/learn.functions";
 import { listLessonBookmarks, toggleLessonBookmark } from "@/lib/revision.functions";
 import { getLessonAccess, getPublicLessonAccess, unlockLesson, getChapterUnlocks, redeemCoinsForOffline } from "@/lib/credits.functions";
@@ -151,8 +153,24 @@ const KIND_META: Record<string, { icon: typeof Headphones; label: string }> = {
 function ChapterPage() {
   const { chapter, lessons, test, siblingChapters = [] } = Route.useLoaderData() as any;
   const { user, profile, isStaff, refresh, addCreditsAndXp } = useAuth();
+  const audioPlayer = useAudioPlayer();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const catalogQuery = useQuery({
+    queryKey: ["catalog"],
+    queryFn: () => getCatalog(),
+    staleTime: 60_000,
+  });
+  const classLevelForChapter = chapter.subjects?.class_level ?? DEFAULT_CLASS_LEVEL;
+  const classSubjectsForDrawer = (catalogQuery.data ?? []).filter(
+    (s) => s.class_level === classLevelForChapter && (s.chapters?.length ?? 0) > 0,
+  );
+  const [drawerSubjectId, setDrawerSubjectId] = useState<string>(chapter.subject_id);
+  useEffect(() => {
+    setDrawerSubjectId(chapter.subject_id);
+  }, [chapter.subject_id]);
+  const drawerSelectedSubject =
+    classSubjectsForDrawer.find((s) => s.id === drawerSubjectId) ?? null;
   const [activeId, setActiveId] = useState<string | null>(lessons[0]?.id ?? null);
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [victoryOpen, setVictoryOpen] = useState(false);
@@ -241,7 +259,7 @@ function ChapterPage() {
     });
   };
 
-  // Sync active lesson to localStorage and global last study record
+  // Sync active lesson to localStorage and unified global last study record
   useEffect(() => {
     if (typeof window !== "undefined" && activeId && chapter) {
       const currentLesson = lessons.find((l: Lesson) => l.id === activeId);
@@ -250,24 +268,23 @@ function ChapterPage() {
         localStorage.setItem(`easypadhai_active_subject_${classLevel}`, chapter.subject_id);
         localStorage.setItem(`easypadhai_active_chapter_${chapter.subject_id}`, chapter.id);
         localStorage.setItem(`easypadhai_last_lesson_${chapter.id}`, activeId);
-        localStorage.setItem(
-          "easypadhai_last_study",
-          JSON.stringify({
-            slug: chapter.slug,
-            chapterId: chapter.id,
-            chapterTitle: chapter.title,
-            subjectId: chapter.subject_id,
-            subjectName: chapter.subjects?.name ?? "",
-            lessonId: activeId,
-            lessonTitle: currentLesson?.title ?? "",
-            updatedAt: Date.now(),
-          })
-        );
+        saveLastStudy({
+          userId: user?.id ?? null,
+          slug: chapter.slug,
+          chapterId: chapter.id,
+          chapterTitle: chapter.title,
+          subjectId: chapter.subject_id,
+          subjectName: chapter.subjects?.name ?? "",
+          classLevel,
+          lessonId: activeId,
+          lessonTitle: currentLesson?.title ?? "",
+          updatedAt: Date.now(),
+        });
       } catch (err) {
         console.warn("[Learn] Error storing last study state:", err);
       }
     }
-  }, [activeId, chapter, lessons]);
+  }, [activeId, chapter, lessons, user?.id]);
 
   useEffect(() => {
     if (chapter && lessons.length > 0) {
@@ -362,7 +379,8 @@ function ChapterPage() {
   const handleSelectLesson = (lessonId: string, continuation = false) => {
     soundFx.cancelAnnouncement("selectLesson");
     cancelPodcastPreload(lessonId);
-    setPlaybackContinuation(continuation);
+    const shouldContinue = continuation || audioPlayer.isPlaying;
+    setPlaybackContinuation(shouldContinue);
     setActiveId(lessonId);
     soundFx.playClick();
 
@@ -373,19 +391,18 @@ function ChapterPage() {
         localStorage.setItem(`easypadhai_active_chapter_${chapter.subject_id}`, chapter.id);
         localStorage.setItem(`easypadhai_last_lesson_${chapter.id}`, lessonId);
         const targetLesson = lessons.find((l: Lesson) => l.id === lessonId);
-        localStorage.setItem(
-          "easypadhai_last_study",
-          JSON.stringify({
-            slug: chapter.slug,
-            chapterId: chapter.id,
-            chapterTitle: chapter.title,
-            subjectId: chapter.subject_id,
-            subjectName: chapter.subjects?.name ?? "",
-            lessonId,
-            lessonTitle: targetLesson?.title ?? "",
-            updatedAt: Date.now(),
-          })
-        );
+        saveLastStudy({
+          userId: user?.id ?? null,
+          slug: chapter.slug,
+          chapterId: chapter.id,
+          chapterTitle: chapter.title,
+          subjectId: chapter.subject_id,
+          subjectName: chapter.subjects?.name ?? "",
+          classLevel,
+          lessonId,
+          lessonTitle: targetLesson?.title ?? "",
+          updatedAt: Date.now(),
+        });
 
         // Update URL query string without full page reload
         const url = new URL(window.location.href);
@@ -530,6 +547,55 @@ function ChapterPage() {
 
   const active = lessons.find((l: Lesson) => l.id === activeId) ?? lessons[0] ?? null;
 
+  const renderDrawerSubjectTabs = () => {
+    if (classSubjectsForDrawer.length <= 1) return null;
+    return (
+      <div className="space-y-1.5">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+          Switch Subject (Class {classLevelForChapter})
+        </span>
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-1.5 pb-0.5">
+          {classSubjectsForDrawer.map((sub) => {
+            const isSel = drawerSubjectId === sub.id;
+            return (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => setDrawerSubjectId(sub.id)}
+                className={cn(
+                  "shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-all min-h-[30px]",
+                  isSel
+                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                    : "bg-card text-muted-foreground border-border/80 hover:border-primary/40 hover:text-foreground",
+                )}
+              >
+                {sub.name}
+              </button>
+            );
+          })}
+        </div>
+        {drawerSubjectId !== chapter.subject_id && drawerSelectedSubject && (
+          <div className="max-h-40 overflow-y-auto space-y-1 rounded-xl border border-border/70 bg-secondary/30 p-1.5">
+            {(drawerSelectedSubject.chapters ?? []).map((sc: any, idx: number) => (
+              <Link
+                key={sc.id}
+                to="/learn/$slug"
+                params={{ slug: sc.slug }}
+                onClick={() => setMobileDrawerOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-card hover:text-primary transition-colors truncate"
+              >
+                <span className="text-[10px] font-bold text-muted-foreground shrink-0">
+                  {idx + 1}.
+                </span>
+                <span className="truncate">{sc.title}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderChapterSwitcher = () => {
     if (!siblingChapters || siblingChapters.length <= 1) return null;
     return (
@@ -660,40 +726,49 @@ function ChapterPage() {
         </div>
       )}
 
-      {/* Top Bar for Desktop: Quick navigation & collapse control */}
-      <div className="hidden lg:flex items-center justify-between gap-4 mb-4">
-        <div className="flex items-center gap-2">
+      {/* Breadcrumb (Desktop & Mobile — P1-6) */}
+      <nav
+        aria-label="Breadcrumb"
+        className="flex items-center justify-between gap-3 mb-3 flex-wrap"
+      >
+        <div className="flex items-center gap-1.5 min-w-0 flex-wrap text-xs sm:text-sm">
           {sidebarCollapsed && (
             <Button
               variant="outline"
               size="sm"
               onClick={toggleSidebar}
-              className="inline-flex items-center gap-1.5 rounded-xl h-8 px-3 text-xs font-bold shadow-xs border-primary/30 text-primary hover:bg-primary/10 transition-all"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-xl h-8 px-3 text-xs font-bold shadow-xs border-primary/30 text-primary hover:bg-primary/10 transition-all mr-1"
               title="Open Chapters & Lessons Sidebar"
             >
               <PanelLeftOpen className="size-4" />
-              <span>Chapters &amp; Lessons ({lessons.length})</span>
+              <span>Chapters ({lessons.length})</span>
             </Button>
           )}
           <Link
             to="/learn"
-            search={{ subject: chapter.subject_id, chapter: chapter.id } as any}
-            className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-muted-foreground hover:text-foreground"
+            search={{ class: classLevelForChapter } as any}
+            className="font-semibold text-muted-foreground hover:text-primary transition-colors whitespace-nowrap"
           >
-            ← All chapters
+            Class {classLevelForChapter}
           </Link>
-          <span className="text-muted-foreground/40">/</span>
           {chapter.subjects?.name && (
-            <span className="text-xs sm:text-sm font-semibold text-foreground truncate">
-              {chapter.subjects.name}
-            </span>
+            <>
+              <ChevronRight className="size-3.5 text-muted-foreground/50 shrink-0" />
+              <Link
+                to="/learn"
+                search={{ class: classLevelForChapter, subject: chapter.subject_id } as any}
+                className="font-semibold text-muted-foreground hover:text-primary transition-colors whitespace-nowrap"
+              >
+                {chapter.subjects.name}
+              </Link>
+            </>
           )}
-          <span className="text-muted-foreground/40">/</span>
-          <span className="text-xs sm:text-sm font-semibold text-primary truncate max-w-xs">
+          <ChevronRight className="size-3.5 text-muted-foreground/50 shrink-0" />
+          <span className="font-bold text-primary truncate max-w-[200px] sm:max-w-xs">
             {chapter.title}
           </span>
         </div>
-      </div>
+      </nav>
 
       {/* Mobile Sticky Bar & Trigger (Visible only on < lg) */}
       <div className="lg:hidden sticky top-0 z-20 -mx-3 px-3 py-2 bg-background/95 backdrop-blur-md border-b border-border/70 flex items-center justify-between gap-2 shadow-xs mb-3">
@@ -763,6 +838,8 @@ function ChapterPage() {
               {chapter.title}
             </SheetTitle>
           </SheetHeader>
+
+          {renderDrawerSubjectTabs()}
 
           {siblingChapters && siblingChapters.length > 1 && (
             <div className="space-y-1">
@@ -972,6 +1049,8 @@ function ChapterPage() {
                 </Button>
               </div>
 
+              {renderDrawerSubjectTabs()}
+
               {renderChapterSwitcher()}
 
               {user && lessons.length > 0 && (
@@ -1020,8 +1099,12 @@ function ChapterPage() {
                 onUnlock={() => unlock.mutate(active.id)}
                 onComplete={() => complete.mutate(active.id)}
                 isStaff={Boolean(isStaff)}
+                chapterId={chapter.id}
+                chapterSlug={chapter.slug}
                 chapterTitle={chapter.title}
+                subjectId={chapter.subject_id}
                 subjectName={chapter.subjects?.name}
+                classLevel={classLevelForChapter}
                 nextLessonTitle={nextLesson?.title || (targetNextChapter ? `Chapter: ${targetNextChapter.title}` : undefined)}
                 onNextLesson={
                   nextLesson
@@ -1236,8 +1319,12 @@ function LessonPanel({
   onUnlock,
   onComplete,
   isStaff,
+  chapterId,
+  chapterSlug,
   chapterTitle,
+  subjectId,
   subjectName,
+  classLevel,
   onNextLesson,
   onPrevLesson,
   hasNextLesson,
@@ -1263,8 +1350,12 @@ function LessonPanel({
   onUnlock: () => void;
   onComplete: () => void;
   isStaff?: boolean;
+  chapterId?: string;
+  chapterSlug?: string;
   chapterTitle?: string;
+  subjectId?: string;
   subjectName?: string;
+  classLevel?: number;
   onNextLesson?: () => void;
   onPrevLesson?: () => void;
   hasNextLesson?: boolean;
@@ -1707,8 +1798,12 @@ function LessonPanel({
             lessonId={lesson.id}
             onActiveChange={onActiveChange}
             onVerified={() => handleVerified("audio")}
+            chapterId={chapterId}
+            chapterSlug={chapterSlug}
             chapterTitle={chapterTitle}
+            subjectId={subjectId}
             subjectName={subjectName}
+            classLevel={classLevel}
             onNextTrack={onNextLesson}
             onPrevTrack={onPrevLesson}
             hasNextTrack={hasNextLesson}

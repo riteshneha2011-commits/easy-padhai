@@ -37,6 +37,7 @@ import {
 } from "@/lib/podcast-preload";
 import { cn } from "@/lib/utils";
 import { PodcastModeDialog } from "@/components/podcast-mode-dialog";
+import { GlobalAudioPlayerUI } from "@/components/global-audio-player-ui";
 import {
   getPodcastMode,
   setPodcastModeStorage,
@@ -60,8 +61,12 @@ type Props = {
   /** Reports when the student has listened/watched enough to verify learning (>=70% or completion). */
   onVerified?: () => void;
   /** Screen-Free Podcast Mode metadata and navigation */
+  chapterId?: string;
+  chapterSlug?: string;
   chapterTitle?: string;
+  subjectId?: string;
   subjectName?: string;
+  classLevel?: number;
   onNextTrack?: () => void;
   onPrevTrack?: () => void;
   hasNextTrack?: boolean;
@@ -1194,8 +1199,12 @@ function SingleMediaPlayer({
   lessonId,
   onActiveChange,
   onVerified,
+  chapterId,
+  chapterSlug,
   chapterTitle,
+  subjectId,
   subjectName,
+  classLevel,
   onNextTrack,
   onPrevTrack,
   hasNextTrack,
@@ -1218,8 +1227,12 @@ function SingleMediaPlayer({
   lessonId?: string;
   onActiveChange?: (active: boolean) => void;
   onVerified?: () => void;
+  chapterId?: string;
+  chapterSlug?: string;
   chapterTitle?: string;
+  subjectId?: string;
   subjectName?: string;
+  classLevel?: number;
   onNextTrack?: () => void;
   onPrevTrack?: () => void;
   hasNextTrack?: boolean;
@@ -1397,6 +1410,35 @@ function SingleMediaPlayer({
   }
 
   if (kind === "audio") {
+    if (!previewMode) {
+      return (
+        <GlobalAudioPlayerUI
+          src={url || ""}
+          isLoadingUrl={!url && Boolean(value)}
+          title={title}
+          lessonId={lessonId}
+          chapterId={chapterId}
+          chapterSlug={chapterSlug}
+          chapterTitle={chapterTitle}
+          subjectId={subjectId}
+          subjectName={subjectName}
+          classLevel={classLevel}
+          durationMinutes={durationMinutes}
+          durationSeconds={durationSeconds}
+          autoPlay={autoPlay}
+          hasNextTrack={hasNextTrack}
+          hasPrevTrack={hasPrevTrack}
+          nextTrackTitle={nextTrackTitle}
+          onNextTrack={onNextTrack}
+          onPrevTrack={onPrevTrack}
+          onVerified={onVerified}
+          onActiveChange={onActiveChange}
+          onPreloadNext={onPreloadNext}
+          onTogglePodcastMode={onTogglePodcastMode}
+          onShare={onShare}
+        />
+      );
+    }
     return (
       <CustomAudioPlayer
         src={url || ""}
@@ -1640,8 +1682,12 @@ export function MediaPlayer({
   videos,
   onActiveChange,
   onVerified,
+  chapterId,
+  chapterSlug,
   chapterTitle,
+  subjectId,
   subjectName,
+  classLevel,
   onNextTrack,
   onPrevTrack,
   hasNextTrack,
@@ -1774,8 +1820,12 @@ export function MediaPlayer({
       lessonId={lessonId}
       onActiveChange={onActiveChange}
       onVerified={onVerified}
+      chapterId={chapterId}
+      chapterSlug={chapterSlug}
       chapterTitle={chapterTitle}
+      subjectId={subjectId}
       subjectName={subjectName}
+      classLevel={classLevel}
       onNextTrack={onNextTrack}
       onPrevTrack={onPrevTrack}
       hasNextTrack={hasNextTrack}

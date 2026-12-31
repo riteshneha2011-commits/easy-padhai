@@ -37,6 +37,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { levelProgress } from "@/lib/gamify";
 import { useActiveClass } from "@/hooks/use-active-class";
 import { ClassSwitcher } from "@/components/class-switcher";
+import { getLastStudy, LAST_STUDY_EVENT, type LastStudyRecord } from "@/lib/last-study";
+import {
+  getInProgressQuizzes,
+  IN_PROGRESS_QUIZ_EVENT,
+  type InProgressQuizAttempt,
+} from "@/lib/in-progress-quiz";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -84,6 +90,27 @@ function DashboardPage() {
   const [badgesModalOpen, setBadgesModalOpen] = useState(false);
   const [goalInput, setGoalInput] = useState("");
   const [savingGoal, setSavingGoal] = useState(false);
+
+  // Unified resume record (same source of truth as /learn)
+  const [lastStudy, setLastStudy] = useState<LastStudyRecord | null>(null);
+  const [inProgressQuizzes, setInProgressQuizzes] = useState<InProgressQuizAttempt[]>([]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sync = () => {
+      setLastStudy(getLastStudy(user?.id));
+      setInProgressQuizzes(getInProgressQuizzes(user?.id));
+    };
+    sync();
+    window.addEventListener(LAST_STUDY_EVENT, sync);
+    window.addEventListener(IN_PROGRESS_QUIZ_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(LAST_STUDY_EVENT, sync);
+      window.removeEventListener(IN_PROGRESS_QUIZ_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/auth", replace: true });
@@ -299,12 +326,19 @@ function DashboardPage() {
         <CardContent className="space-y-2">
           <Progress value={lvl.percent} className="h-3" />
           <p className="text-xs sm:text-sm text-muted-foreground">{lvl.toNext} XP to level {lvl.level + 1}</p>
-          {data.nextChapter ? (
+          {lastStudy ? (
             <div className="pt-2">
               <Button asChild className="rounded-full w-full sm:w-auto h-auto py-2.5 px-4 text-xs sm:text-sm font-semibold whitespace-normal text-left">
-                <Link to="/learn/$slug" params={{ slug: data.nextChapter.slug }} className="flex items-center gap-1.5">
+                <Link
+                  to="/learn/$slug"
+                  params={{ slug: lastStudy.slug }}
+                  search={{ lesson: lastStudy.lessonId } as any}
+                  className="flex items-center gap-1.5"
+                >
                   <span className="break-words line-clamp-1">
-                    Continue: {data.nextChapter.title} ({data.nextChapter.subjectName})
+                    Continue: {lastStudy.chapterTitle}
+                    {lastStudy.lessonTitle ? ` · ${lastStudy.lessonTitle}` : ""}
+                    {lastStudy.subjectName ? ` (${lastStudy.subjectName})` : ""}
                   </span>
                   <ArrowRight className="size-3.5 shrink-0" />
                 </Link>
@@ -313,14 +347,50 @@ function DashboardPage() {
           ) : (
             <div className="pt-2">
               <Button asChild variant="outline" className="rounded-full w-full sm:w-auto text-xs sm:text-sm font-semibold">
-                <Link to="/learn">
-                  Explore {classLabel(activeClass)} Curriculum <ArrowRight className="size-3.5 ml-1.5" />
+                <Link to="/learn" search={{ class: activeClass }}>
+                  Start {classLabel(activeClass)} <ArrowRight className="size-3.5 ml-1.5" />
                 </Link>
               </Button>
             </div>
           )}
         </CardContent>
       </Card>
+
+      {/* Unfinished / In-Progress Quizzes (P1-7) */}
+      {inProgressQuizzes.length > 0 && (
+        <Card className="rounded-3xl border-amber-500/35 bg-amber-500/5 shadow-sm p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
+              <Sparkles className="size-4 text-amber-500" />
+              In-Progress Quizzes
+            </h2>
+            <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+              {inProgressQuizzes.length} unfinished
+            </Badge>
+          </div>
+          <div className="space-y-2">
+            {inProgressQuizzes.map((attempt) => (
+              <div
+                key={attempt.testId}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card p-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-foreground truncate">{attempt.testTitle}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {attempt.chapterTitle ? `${attempt.chapterTitle} · ` : ""}
+                    In progress — {attempt.answeredCount}/{attempt.totalQuestions} answered
+                  </p>
+                </div>
+                <Button asChild size="sm" className="rounded-full font-bold text-xs shrink-0 self-start sm:self-auto">
+                  <Link to="/test/$testId" params={{ testId: attempt.testId }}>
+                    Resume quiz <ArrowRight className="size-3.5 ml-1" />
+                  </Link>
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2 min-w-0">
         {/* Chapter Progress with Dynamic Subject Filters */}

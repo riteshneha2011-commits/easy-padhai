@@ -163,17 +163,17 @@ export function useActiveClass() {
         }
       }
 
-      // Keep URL ?class= in sync on /learn and / (clearing subject/chapter on /learn)
-      const isLearnIndex = pathname === "/learn" || pathname === "/learn/";
-      if (isLearnIndex) {
+      // Always navigate immediately to /learn?class=<chosen> from any non-home page
+      // so the header pill, stored class, and visible content never go out of sync.
+      if (pathname === "/") {
         void navigate({
-          to: "/learn",
+          to: "/",
           search: { class: norm },
           replace: true,
         });
-      } else if (pathname === "/") {
+      } else {
         void navigate({
-          to: "/",
+          to: "/learn",
           search: { class: norm },
           replace: true,
         });
