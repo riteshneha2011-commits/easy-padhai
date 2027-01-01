@@ -24,6 +24,7 @@ import {
   Coins,
   Youtube,
   Instagram,
+  Facebook,
   Loader2,
   Download,
   RotateCcw,
@@ -470,6 +471,15 @@ function Home() {
                 >
                   <Instagram className="size-3.5 shrink-0" />
                   <span>{SITE_CONTACT.instagramLabel}</span>
+                </a>
+                <a
+                  href={SITE_CONTACT.facebookUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  <Facebook className="size-3.5 shrink-0" />
+                  <span>{SITE_CONTACT.facebookLabel}</span>
                 </a>
               </div>
             </div>

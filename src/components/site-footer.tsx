@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Mail, MessageCircle, Youtube, Instagram, BookOpen, LogOut } from "lucide-react";
+import { Mail, MessageCircle, Youtube, Instagram, Facebook, BookOpen, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
 export const SITE_CONTACT = {
@@ -12,6 +12,8 @@ export const SITE_CONTACT = {
   youtubeLabel: "Physics by Ritesh (27,000+ subscribers)",
   instagramUrl: "https://www.instagram.com/physicsbyriteshsir",
   instagramLabel: "@physicsbyriteshsir",
+  facebookUrl: "https://www.facebook.com/riteshagarwalclassesbhopal?locale=en_US",
+  facebookLabel: "Physics by Ritesh Sir",
 } as const;
 
 export function SiteFooter() {
@@ -136,6 +138,17 @@ export function SiteFooter() {
                 >
                   <Instagram className="size-3.5 shrink-0" />
                   <span>Instagram: {SITE_CONTACT.instagramLabel}</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={SITE_CONTACT.facebookUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                >
+                  <Facebook className="size-3.5 shrink-0" />
+                  <span>Facebook: {SITE_CONTACT.facebookLabel}</span>
                 </a>
               </li>
             </ul>

@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Youtube,
   Instagram,
+  Facebook,
   MessageCircle,
   Award,
   Users,
@@ -151,6 +152,15 @@ function AboutPage() {
               >
                 <Instagram className="size-4 text-pink-600 dark:text-pink-400" />
                 <span>{SITE_CONTACT.instagramLabel}</span>
+              </a>
+              <a
+                href={SITE_CONTACT.facebookUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-background hover:bg-secondary text-foreground px-5 py-2 text-xs sm:text-sm font-bold shadow-xs transition-colors"
+              >
+                <Facebook className="size-4 text-blue-600 dark:text-blue-400" />
+                <span>{SITE_CONTACT.facebookLabel}</span>
               </a>
             </div>
           </div>
