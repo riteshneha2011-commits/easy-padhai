@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Coins, Flame, LogOut, Menu, X, BookOpen, LayoutDashboard, RotateCcw, ShieldCheck, Download, WifiOff, Gift, Sparkles, GraduationCap } from "lucide-react";
+import { Coins, Flame, LogOut, Menu, X, BookOpen, LayoutDashboard, RotateCcw, ShieldCheck, Download, WifiOff, Gift, Sparkles, GraduationCap, ExternalLink } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ClassSwitcher } from "@/components/class-switcher";
 import { GlobalSearch } from "@/components/global-search";
 import { getWallet } from "@/lib/credits.functions";
+import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { soundFx } from "@/lib/sound-effects";
 import brandMark from "@/assets/easy-padhai-mark.png";
@@ -166,6 +167,16 @@ export function SiteHeader() {
             >
               Invite &amp; Study Coins
             </Link>
+            <a
+              href="https://practice.studytube.co.in"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => trackEvent("practice_portal_click", { source: "header" })}
+              className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+            >
+              <span>Practice Tests</span>
+              <ExternalLink className="size-3 shrink-0" />
+            </a>
           </nav>
 
           {/* Right Controls */}
@@ -411,6 +422,22 @@ export function SiteHeader() {
                   <GraduationCap className="size-3.5 text-primary shrink-0" />
                   <span className="truncate">About Ritesh Sir</span>
                 </Link>
+                <a
+                  href="https://practice.studytube.co.in"
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => {
+                    trackEvent("practice_portal_click", { source: "drawer" });
+                    setOpen(false);
+                  }}
+                  className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Sparkles className="size-3.5 text-primary shrink-0" />
+                    <span className="truncate">Practice Tests (JEE/NEET)</span>
+                  </span>
+                  <ExternalLink className="size-3 shrink-0 opacity-70" />
+                </a>
               </div>
 
               {/* Rewards */}

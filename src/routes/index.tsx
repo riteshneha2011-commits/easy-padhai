@@ -877,6 +877,39 @@ function Home() {
         </div>
       </section>
 
+      {/* JEE / NEET PRACTICE PORTAL (CLASS 11–12) */}
+      <section className="mx-auto w-full max-w-6xl px-4">
+        <div className="rounded-3xl border border-primary/30 bg-card/90 p-6 sm:p-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-primary">
+              <FileText className="size-3.5 shrink-0" />
+              Class 11–12 · Free Practice Portal
+            </span>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+              JEE / NEET Practice Tests — Free
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              Free online practice for Class 11, 12 and dropper students: JEE Main and NEET pattern tests, chapter-wise practice, past-year papers, and clear result analysis — no payment required.
+            </p>
+          </div>
+          <Button
+            asChild
+            size="lg"
+            className="rounded-full font-bold px-7 h-12 text-sm shadow-glow shrink-0 w-full md:w-auto"
+          >
+            <a
+              href="https://practice.studytube.co.in"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => trackEvent("practice_portal_click", { source: "home" })}
+            >
+              Open Practice Portal
+              <ArrowRight className="size-4 shrink-0 ml-1.5" />
+            </a>
+          </Button>
+        </div>
+      </section>
+
       {/* 6. FINAL CALL TO ACTION */}
       <section className="mx-auto w-full max-w-6xl px-4">
         <div className="rounded-3xl border border-primary/30 bg-gradient-to-r from-primary/15 via-orange-500/10 to-amber-500/15 p-6 sm:p-10 text-center space-y-4 shadow-sm w-full min-w-0">

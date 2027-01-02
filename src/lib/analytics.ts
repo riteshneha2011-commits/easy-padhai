@@ -21,7 +21,8 @@ export type AnalyticsEventName =
   | "quiz_start"
   | "quiz_complete"
   | "share_click"
-  | "referral_click";
+  | "referral_click"
+  | "practice_portal_click";
 
 export type AllowedAnalyticsParams = {
   class_level?: number;
@@ -31,6 +32,7 @@ export type AllowedAnalyticsParams = {
   quiz_score_percent?: number;
   share_channel?: string;
   correct?: boolean;
+  source?: string;
 };
 
 const ALLOWED_PARAM_KEYS = new Set<keyof AllowedAnalyticsParams>([
@@ -41,6 +43,7 @@ const ALLOWED_PARAM_KEYS = new Set<keyof AllowedAnalyticsParams>([
   "quiz_score_percent",
   "share_channel",
   "correct",
+  "source",
 ]);
 
 declare global {

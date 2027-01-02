@@ -73,6 +73,7 @@ import { soundFx } from "@/lib/sound-effects";
 import { cn } from "@/lib/utils";
 import { classLabel, DEFAULT_CLASS_LEVEL } from "@/lib/classes";
 import { cleanPlainDescription } from "@/lib/coming-soon-subjects";
+import { trackEvent } from "@/lib/analytics";
 import { Badge } from "@/components/ui/badge";
 import { getPodcastMode, setPodcastModeStorage } from "@/lib/podcast";
 import { warmNextLessonAudio, cancelPodcastPreload } from "@/lib/podcast-preload";
@@ -1205,6 +1206,42 @@ function ChapterPage() {
               </div>
             )}
           </div>
+
+          {/* Class 11–12 Practice Portal CTA */}
+          {(classLevelForChapter === 11 || classLevelForChapter === 12) && (
+            <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-foreground">
+                  JEE Main / NEET Practice — Free
+                </p>
+                <p className="text-[11px] sm:text-xs text-muted-foreground">
+                  Chapter practice aur past-year papers ke liye free practice portal kholo.
+                </p>
+              </div>
+              <Button
+                asChild
+                size="sm"
+                className="rounded-full font-bold text-xs gap-1.5 shrink-0 w-full sm:w-auto min-h-[40px]"
+              >
+                <a
+                  href="https://practice.studytube.co.in"
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() =>
+                    trackEvent("practice_portal_click", {
+                      class_level: classLevelForChapter,
+                      subject: chapter.subjects?.name ?? undefined,
+                      chapter_slug: chapter.slug,
+                      source: "chapter",
+                    })
+                  }
+                >
+                  <Sparkles className="size-3.5 shrink-0" />
+                  <span>Is chapter ki JEE/NEET practice</span>
+                </a>
+              </Button>
+            </div>
+          )}
 
           {/* About this Chapter Section */}
           {chapter.description && (
