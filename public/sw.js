@@ -1,11 +1,13 @@
-// Easy Padhai Bulletproof Offline Service Worker v23
-const CACHE_NAME = "easy-padhai-v23";
+// Easy Padhai Bulletproof Offline Service Worker v24
+const CACHE_NAME = "easy-padhai-v24";
 const STATIC_ASSETS = [
   "/offline.html",
   "/favicon.png",
   "/apple-touch-icon.png",
   "/easy-padhai-mark.png",
   "/manifest.json",
+  "/audio/next-lecture.mp3",
+  "/audio/next-chapter.mp3",
 ];
 
 // Install: Pre-cache standalone offline player

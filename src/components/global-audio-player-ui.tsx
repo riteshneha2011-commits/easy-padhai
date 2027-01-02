@@ -19,7 +19,13 @@ import { SITE_CONTACT } from "@/components/site-footer";
 import { PLAYBACK_RATES } from "@/lib/media";
 import { haptics } from "@/lib/haptics";
 import { soundFx } from "@/lib/sound-effects";
-import { APP_BUILD_ID } from "@/lib/podcast-preload";
+import {
+  APP_BUILD_ID,
+  isPodcastDebugEnabled,
+  subscribePodcastDebug,
+  clearPodcastDebugEvents,
+  type PodcastDebugEvent,
+} from "@/lib/podcast-preload";
 import { useAudioPlayer, formatAudioTime } from "@/hooks/use-audio-player";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +82,14 @@ export function GlobalAudioPlayerUI({
 }: GlobalAudioPlayerUIProps) {
   const player = useAudioPlayer();
   const [hasLoadedSrc, setHasLoadedSrc] = useState(false);
+  const [debugOpen, setDebugOpen] = useState(false);
+  const [debugEvents, setDebugEvents] = useState<PodcastDebugEvent[]>([]);
+
+  useEffect(() => {
+    if (!isPodcastDebugEnabled()) return;
+    setDebugOpen(true);
+    return subscribePodcastDebug(setDebugEvents);
+  }, []);
 
   const effectiveId = lessonId || src.split("?")[0];
   const cleanSrc = src.split("?")[0];
@@ -480,6 +494,37 @@ export function GlobalAudioPlayerUI({
           Build {APP_BUILD_ID}
         </span>
       </p>
+
+      {/* Live On-Screen Podcast Debug Panel (?podcast_debug=1 or localStorage ep_podcast_debug=1) */}
+      {debugOpen && (
+        <div className="rounded-xl border border-amber-500/40 bg-zinc-950 text-zinc-100 p-3 text-[10px] font-mono space-y-1.5">
+          <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-1">
+            <span className="font-bold text-amber-300">
+              Podcast Debug · {APP_BUILD_ID} · P:{player.isPodcastMode ? "ON" : "OFF"} · A:{player.announceNext ? "ON" : "OFF"}
+            </span>
+            <button
+              type="button"
+              onClick={() => clearPodcastDebugEvents()}
+              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[9px] text-zinc-300 hover:bg-zinc-800"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="max-h-40 overflow-y-auto space-y-0.5">
+            {debugEvents.length === 0 ? (
+              <p className="text-zinc-500">Waiting for playback events…</p>
+            ) : (
+              debugEvents.map((ev, i) => (
+                <div key={`${ev.ts}-${i}`} className="break-all">
+                  <span className="text-zinc-500">{ev.ts}</span>{" "}
+                  <span className="text-emerald-400">{ev.step}</span>{" "}
+                  <span className="text-zinc-300">{ev.detail}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
