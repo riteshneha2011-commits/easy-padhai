@@ -5,7 +5,7 @@
  * element so it NEVER steals mobile audio focus or MediaSession from the active player.
  */
 
-export const APP_BUILD_ID = "2026.12.25-tts2";
+export const APP_BUILD_ID = "2027.01.02-podcast3";
 
 type PreloadEntry = {
   lessonId: string;

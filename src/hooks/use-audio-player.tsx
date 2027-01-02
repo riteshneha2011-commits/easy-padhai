@@ -161,6 +161,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const pendingResumeSeekRef = useRef<number | null>(null);
   const lastSavedSecRef = useRef<number>(-1);
   const pendingAutoPlayRef = useRef<boolean>(false);
+  const expectAutoAdvanceUntilRef = useRef<number>(0);
+  const retryCountRef = useRef<number>(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const MAX_STREAM_RETRIES = 3;
+
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  }, []);
 
   const getActiveCallbacks = useCallback((): AudioCallbacks => {
     const t = trackRef.current;
@@ -403,6 +414,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const close = useCallback(() => {
     persistCurrentPosition(true);
+    clearRetryTimer();
+    retryCountRef.current = 0;
+    pendingAutoPlayRef.current = false;
+    expectAutoAdvanceUntilRef.current = 0;
     soundFx.cancelAnnouncement("close");
     const audio = audioRef.current;
     if (audio) {
@@ -424,22 +439,27 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined" && "mediaSession" in navigator) {
       navigator.mediaSession.playbackState = "none";
     }
-  }, [persistCurrentPosition, getActiveCallbacks]);
+  }, [persistCurrentPosition, clearRetryTimer, getActiveCallbacks]);
 
-  const recoverStream = useCallback(() => {
+  const recoverStream = useCallback((forcePlay = false) => {
     const audio = audioRef.current;
     const t = trackRef.current;
-    if (!audio || !t) return;
+    if (!audio || !t || !t.cleanSrc) return;
+    clearRetryTimer();
     const pos = currentTimeRef.current;
     setIsBuffering(true);
-    setErrorMsg("Reconnecting audio…");
+    setErrorMsg(null);
+    podcastLog("stream:recover", { lessonId: t.lessonId, pos: Math.round(pos), attempt: retryCountRef.current });
     try {
       audio.src = t.cleanSrc;
+      audio.playbackRate = rate;
       audio.load();
       if (pos > 0) {
         pendingResumeSeekRef.current = pos;
       }
-      if (isPlayingRef.current) {
+      const shouldPlay = forcePlay || isPlayingRef.current || pendingAutoPlayRef.current;
+      if (shouldPlay) {
+        pendingAutoPlayRef.current = true;
         audio
           .play()
           .then(() => {
@@ -447,20 +467,55 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
             isPlayingRef.current = true;
             setIsBuffering(false);
             setErrorMsg(null);
+            retryCountRef.current = 0;
+            pendingAutoPlayRef.current = false;
           })
-          .catch(() => {
+          .catch((err) => {
+            const errName = (err as Error)?.name || "UnknownError";
+            if (errName === "AbortError") {
+              // Wait for canplay to finish starting
+              return;
+            }
             setIsBuffering(false);
-            setErrorMsg("Tap Play to resume");
+            if (errName === "NotAllowedError") {
+              pendingAutoPlayRef.current = false;
+              setErrorMsg(null);
+              toast.info("Next lecture ready — tap Play to continue.", { duration: 3000 });
+            }
           });
       } else {
         setIsBuffering(false);
-        setErrorMsg(null);
       }
     } catch {
       setIsBuffering(false);
-      setErrorMsg("Connection issue. Tap Retry.");
+      setErrorMsg("Audio stream interrupted. Tap to retry.");
     }
-  }, []);
+  }, [clearRetryTimer, rate]);
+
+  const scheduleAutoRetry = useCallback((forcePlay = false) => {
+    const t = trackRef.current;
+    if (!t || !t.cleanSrc) return;
+    if (retryCountRef.current >= MAX_STREAM_RETRIES) {
+      setIsBuffering(false);
+      setIsPlaying(false);
+      isPlayingRef.current = false;
+      pendingAutoPlayRef.current = false;
+      setErrorMsg("Audio stream interrupted. Tap to retry.");
+      podcastLog("stream:retries-exhausted", { lessonId: t.lessonId, retries: retryCountRef.current });
+      return;
+    }
+    const attempt = retryCountRef.current + 1;
+    retryCountRef.current = attempt;
+    const delayMs = attempt === 1 ? 1000 : attempt === 2 ? 2000 : 4000;
+    setIsBuffering(true);
+    setErrorMsg(null);
+    podcastLog("stream:auto-retry", { lessonId: t.lessonId, attempt, delayMs });
+    clearRetryTimer();
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = null;
+      recoverStream(forcePlay);
+    }, delayMs);
+  }, [clearRetryTimer, recoverStream]);
 
   const loadTrack = useCallback(
     (
@@ -488,15 +543,21 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       hasTriggeredPreloadRef.current = false;
       endedHandledForSrcRef.current = null;
       lastSavedSecRef.current = -1;
+      clearRetryTimer();
+      retryCountRef.current = 0;
       setErrorMsg(null);
       setCurrentTime(0);
       currentTimeRef.current = 0;
       setDuration(0);
 
       const savedPos = getSavedAudioPosition(nextTrack.lessonId, userIdRef.current);
-      const shouldAutoPlay = Boolean(opts?.autoPlay || opts?.continuation);
+      const expectedAutoAdvance = Date.now() < expectAutoAdvanceUntilRef.current;
+      const shouldAutoPlay = Boolean(opts?.autoPlay || opts?.continuation || expectedAutoAdvance);
+      if (expectedAutoAdvance) {
+        expectAutoAdvanceUntilRef.current = 0;
+      }
 
-      if (savedPos > 10 && !opts?.continuation) {
+      if (savedPos > 10 && !opts?.continuation && !expectedAutoAdvance) {
         setResumeOffer({ lessonId: nextTrack.lessonId, position: savedPos });
         pendingResumeSeekRef.current = null;
       } else {
@@ -523,23 +584,27 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
               isPlayingRef.current = true;
               setIsBuffering(false);
               setErrorMsg(null);
+              retryCountRef.current = 0;
               pendingAutoPlayRef.current = false;
               getActiveCallbacks().onActiveChange?.(true);
             })
             .catch((err) => {
               const errName = (err as Error)?.name || "UnknownError";
               podcastLog("global:autoplay:rejected", { lessonId: nextTrack.lessonId, errName });
-              // Retry once on canplay if aborted during load
-              if (errName === "AbortError") return;
+              // AbortError / NotSupportedError before metadata is ready: wait for canplay to auto-start
+              if (errName === "AbortError" || errName === "NotSupportedError") return;
               setIsPlaying(false);
               isPlayingRef.current = false;
               setIsBuffering(false);
               pendingAutoPlayRef.current = false;
-              setErrorMsg(
-                errName === "NotAllowedError"
-                  ? "Ready for next lecture — tap Play to continue."
-                  : "Could not start lecture automatically. Tap Play.",
-              );
+              if (errName === "NotAllowedError") {
+                // Browser blocked autoplay outside gesture: keep track ready with NO error banner
+                setErrorMsg(null);
+                toast.info("Next lecture ready — tap Play to continue.", { duration: 3500 });
+              } else {
+                // Transient network/decode error: silently auto-retry before surfacing an error
+                scheduleAutoRetry(true);
+              }
             });
         } else {
           setIsPlaying(false);
@@ -547,7 +612,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [persistCurrentPosition, play, rate, getActiveCallbacks],
+    [persistCurrentPosition, clearRetryTimer, scheduleAutoRetry, play, rate, getActiveCallbacks],
   );
 
   const acceptResume = useCallback(async () => {
@@ -574,12 +639,15 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if (!cbs.onNextTrack) return;
     haptics.light();
     persistCurrentPosition(true);
+    clearRetryTimer();
     soundFx.cancelAnnouncement("triggerNext");
+    expectAutoAdvanceUntilRef.current = Date.now() + 25_000;
     if (isPodcastModeRef.current && announceNextRef.current && t?.nextTrackTitle) {
       audioRef.current?.pause();
       soundFx.playTransitionAnnouncement(
         t.nextTrackTitle,
         () => {
+          expectAutoAdvanceUntilRef.current = Date.now() + 25_000;
           cbs.onNextTrack?.();
         },
         false,
@@ -587,7 +655,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     } else {
       cbs.onNextTrack();
     }
-  }, [getActiveCallbacks, persistCurrentPosition]);
+  }, [getActiveCallbacks, persistCurrentPosition, clearRetryTimer]);
 
   const triggerPrev = useCallback(() => {
     const cbs = getActiveCallbacks();
@@ -701,19 +769,31 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const t = trackRef.current;
     if (!t) return;
     if (endedHandledForSrcRef.current === t.cleanSrc) return;
-    if (audio && duration > 10 && audio.currentTime < duration - 4) {
-      recoverStream();
+    // Use live audio.duration (never stale React state) and a tolerant threshold so VBR MP3s
+    // that end 5–8s early advance normally instead of stalling in a reconnect loop.
+    const liveDur = audio?.duration;
+    if (
+      audio &&
+      Number.isFinite(liveDur) &&
+      (liveDur as number) > 30 &&
+      audio.currentTime < (liveDur as number) - 10 &&
+      audio.currentTime > 1 &&
+      retryCountRef.current < MAX_STREAM_RETRIES
+    ) {
+      podcastLog("global:ended:premature", { cur: Math.round(audio.currentTime), dur: Math.round(liveDur as number) });
+      scheduleAutoRetry(true);
       return;
     }
 
     endedHandledForSrcRef.current = t.cleanSrc;
+    clearRetryTimer();
     podcastLog("global:ended:fired", { lessonId: t.lessonId, isPodcastMode: isPodcastModeRef.current });
 
     if (audio) {
       audio.pause();
       audio.currentTime = 0;
     }
-    soundFx.cancelAnnouncement();
+    soundFx.cancelAnnouncement("handleEnded");
     setIsPlaying(false);
     isPlayingRef.current = false;
     setResumeOffer(null);
@@ -733,12 +813,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if (cbs.onNextTrack) {
       if (isPodcastModeRef.current) {
         haptics.light();
+        expectAutoAdvanceUntilRef.current = Date.now() + 25_000;
         const nextTitle = t.nextTrackTitle || "next lecture";
         if (announceNextRef.current) {
           toast.info(`Up Next: "${nextTitle}"`, { duration: 2500 });
           soundFx.playTransitionAnnouncement(
             nextTitle,
             () => {
+              expectAutoAdvanceUntilRef.current = Date.now() + 25_000;
               cbs.onNextTrack?.();
             },
             false,
@@ -829,13 +911,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         onTimeUpdate={handleTimeUpdate}
         onEnded={handleEnded}
         onError={() => {
-          setIsBuffering(false);
-          if (currentTimeRef.current > 0) {
-            setErrorMsg("Connection hiccup. Reconnecting…");
-            setTimeout(() => recoverStream(), 1000);
-          } else {
-            setErrorMsg("Audio stream interrupted. Tap Retry.");
-          }
+          const audio = audioRef.current;
+          const t = trackRef.current;
+          // Ignore spurious errors emitted when src is intentionally cleared (close/reset)
+          if (!t || !audio || !audio.getAttribute("src")) return;
+          scheduleAutoRetry(isPlayingRef.current || pendingAutoPlayRef.current);
         }}
         onWaiting={() => setIsBuffering(true)}
         onCanPlay={() => {
@@ -847,12 +927,24 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
               .then(() => {
                 setIsPlaying(true);
                 isPlayingRef.current = true;
+                retryCountRef.current = 0;
+                setErrorMsg(null);
                 getActiveCallbacks().onActiveChange?.(true);
               })
-              .catch(() => {});
+              .catch((err) => {
+                const errName = (err as Error)?.name || "UnknownError";
+                if (errName === "NotAllowedError") {
+                  setErrorMsg(null);
+                  toast.info("Next lecture ready — tap Play to continue.", { duration: 3000 });
+                } else if (errName !== "AbortError") {
+                  scheduleAutoRetry(true);
+                }
+              });
           }
         }}
         onPlaying={() => {
+          clearRetryTimer();
+          retryCountRef.current = 0;
           setIsBuffering(false);
           setIsPlaying(true);
           isPlayingRef.current = true;

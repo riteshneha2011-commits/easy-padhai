@@ -23,6 +23,7 @@ export function formatShortAnnouncement(rawTitle: string, isChapter = false): st
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private announcementSeq = 0;
+  private speakDelayTimer: ReturnType<typeof setTimeout> | null = null;
   private announcementTimer: ReturnType<typeof setTimeout> | null = null;
   private startWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
   private resumeInterval: ReturnType<typeof setInterval> | null = null;
@@ -112,8 +113,17 @@ class SoundEngine {
   }
 
   cancelAnnouncement(reason = "unspecified") {
-    const hadActive = Boolean(this.activeUtterance || this.startWatchdogTimer || this.announcementTimer);
+    const hadActive = Boolean(
+      this.activeUtterance ||
+        this.speakDelayTimer ||
+        this.startWatchdogTimer ||
+        this.announcementTimer,
+    );
     this.announcementSeq += 1;
+    if (this.speakDelayTimer) {
+      clearTimeout(this.speakDelayTimer);
+      this.speakDelayTimer = null;
+    }
     if (this.announcementTimer) {
       clearTimeout(this.announcementTimer);
       this.announcementTimer = null;
@@ -129,12 +139,12 @@ class SoundEngine {
     this.activeUtterance = null;
     if (hadActive) {
       podcastLog("tts:cancel", { reason, seq: this.announcementSeq });
-    }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore
+        }
       }
     }
   }
@@ -263,6 +273,10 @@ class SoundEngine {
     const finish = (reason: string) => {
       if (completed || seq !== this.announcementSeq) return;
       completed = true;
+      if (this.speakDelayTimer) {
+        clearTimeout(this.speakDelayTimer);
+        this.speakDelayTimer = null;
+      }
       if (this.announcementTimer) {
         clearTimeout(this.announcementTimer);
         this.announcementTimer = null;
@@ -343,20 +357,35 @@ class SoundEngine {
         utterance.onend = () => finish("onend");
         utterance.onerror = (ev) => finish(`onerror:${ev?.error ?? "unknown"}`);
 
-        // Short delay after cancel() helps Android TTS start cleanly
-        window.speechSynthesis.speak(utterance);
-
-        // 2.6s start watchdog: gives cold-start mobile TTS room to speak, skips only truly dead engines
-        this.startWatchdogTimer = setTimeout(() => {
-          if (!started) {
-            try {
-              window.speechSynthesis.cancel();
-            } catch {
-              // ignore
+        // Real 150ms delay after cancel() prevents Android Chrome from silently dropping speak()
+        const startSpeak = () => {
+          if (seq !== this.announcementSeq) return;
+          this.speakDelayTimer = null;
+          try {
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
             }
-            finish("start-watchdog-2600ms");
+            window.speechSynthesis.speak(utterance);
+          } catch (err) {
+            podcastLog("announcement:speak-err", { error: String(err) });
+            finish("speak-exception");
+            return;
           }
-        }, 2600);
+
+          // 3.5s start watchdog: gives cold-start mobile TTS room to speak, skips only truly dead engines
+          this.startWatchdogTimer = setTimeout(() => {
+            if (!started) {
+              try {
+                window.speechSynthesis.cancel();
+              } catch {
+                // ignore
+              }
+              finish("start-watchdog-3500ms");
+            }
+          }, 3500);
+        };
+
+        this.speakDelayTimer = setTimeout(startSpeak, 150);
       } catch (err) {
         podcastLog("announcement:exception", { error: String(err) });
         this.announcementTimer = setTimeout(() => finish("exception-fallback"), 400);

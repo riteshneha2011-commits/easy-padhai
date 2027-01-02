@@ -242,12 +242,12 @@ function ChapterPage() {
     }
   }, [chapter?.id, lessons]);
 
-  // Reset continuation flag after a short delay to prevent stale autoplay on refresh
+  // Reset continuation flag after 25s (safe for slow mobile networks resolving next lesson URL)
   useEffect(() => {
     if (playbackContinuation) {
       const timer = setTimeout(() => {
         setPlaybackContinuation(false);
-      }, 4000);
+      }, 25_000);
       return () => clearTimeout(timer);
     }
   }, [activeId, playbackContinuation]);
